@@ -1,3 +1,4 @@
+from Codes.state import lineTest
 from machine import Pin, PWM
 from motor import Motor
 from pid import follow_line
@@ -35,16 +36,16 @@ def main():
     # Motors
     motor1 = Motor(dirPin=MOTOR3_DIR, PWMPin=MOTOR3_PWM)
     motor2 = Motor(dirPin=MOTOR4_DIR, PWMPin=MOTOR4_PWM)
-    # Tracking sensor
-    input1_pin = 19  
-    input2_pin = 18
-    input1 = Pin(input1_pin, Pin.IN, Pin.PULL_UP) # Think carefully whether you need pull up or pull down
-    input2 = Pin(input2_pin, Pin.IN, Pin.PULL_UP)
 
-    sleep(0.5)
-    motor1.Forward(speed=50)
-    motor2.Forward(speed=50)
-    follow_line(motor1, motor2, input1, input2)
+    # Tracking sensor
+    midLeft = Pin(19, Pin.IN, Pin.PULL_UP) # Think carefully whether you need pull up or pull down
+    midRight = Pin(18, Pin.IN, Pin.PULL_UP)
+
+    # Side sensor
+    edgeLeft = Pin(13, Pin.IN, Pin.PULL_UP)
+    edgeRight = Pin(12, Pin.IN, Pin.PULL_UP)
+
+    lineTest(motor1, motor2, midLeft, midRight, edgeLeft, edgeRight)
 
 
 if __name__ == "__main__":
