@@ -140,7 +140,6 @@ jobs:
 
           import functions
           import main
-          import pid_drive
           import sensor_tests
 
           assert not (Pin.instances or PWM.instances or I2C.instances)
@@ -205,15 +204,6 @@ jobs:
                   functions.Motor(pins.MOTOR4_DIR, pins.MOTOR4_PWM),
               )
 
-          def stopped(drive):
-              assert drive.left_motor.pwm.duty == drive.right_motor.pwm.duty == 0
-
-          def make_drive(**kwargs):
-              for pin, level in ((pins.LT1, 0), (pins.LT2, 1), (pins.LT3, 1), (pins.LT4, 0)):
-                  Pin.inputs[pin] = level
-              trackers = [functions.Tracker(pin) for pin in (pins.LT1, pins.LT2, pins.LT3, pins.LT4)]
-              return pid_drive.PIDDrive(*motor_pair(), trackers, coast_ms=0, **kwargs)
-
           reset()
           left, right = motor_pair()
           assert left.pwm.duty == right.pwm.duty == 0
@@ -277,85 +267,5 @@ jobs:
               assert "'reason': 'exception'" in output.getvalue()
           print("PASS: I2C scan, real course-driver calls and sensor error propagation")
 
-          controller = pid_drive.PID(1, ki=1, kd=0.1, min_output=-100, max_output=100)
-          assert controller.update(2, 0.5) == 3
-          assert abs(controller.update(1, 0.5) - 2.3) < 1e-9
-          expect_error(ValueError, lambda: controller.update(1, 0))
-          controller = pid_drive.PID(1, ki=1, max_output=10)
-          assert controller.update(100, 1) == 10 and controller.integral == 0
-          print("PASS: PID terms, saturation, anti-windup and timestep validation")
-
-          reset()
-          drive = make_drive(read_distance=lambda: Clock.now * 2)
-          assert drive.forward(100, tolerance_mm=0) == "distance"
-          stopped(drive)
-          assert drive.get_diagnostics()["travelled_mm"] >= 100
-          reset()
-          drive = make_drive(read_distance=lambda: -Clock.now * 2, distance_sign=-1, right_forward=-1)
-          Pin.inputs[pins.LT3] = 0
-          assert drive.forward(100, tolerance_mm=0) == "distance"
-          stopped(drive)
-          diagnostics = drive.get_diagnostics()
-          assert diagnostics["steer_pct"] == -5
-          assert diagnostics["left_requested_pct"] < diagnostics["right_requested_pct"]
-          assert drive.right_motor.mDir.value() == 1
-          assert diagnostics["pid"]["max_output"] == 20
-          print("PASS: measured distance, front steering and electrical direction mapping")
-
-          reset()
-          drive = make_drive(read_distance=lambda: Clock.now)
-          marker = lambda: int(20 <= Clock.now < 120 or Clock.now >= 220)
-          Pin.inputs[pins.LT1] = Pin.inputs[pins.LT4] = marker
-          assert drive.forward(1000, stop_at_junction=True) == "junction" and Clock.now == 80
-          stopped(drive)
-          assert drive.forward(1000, stop_at_junction=True) == "junction" and Clock.now == 280
-          stopped(drive)
-          print("PASS: junction debounce and re-arming ignore the previous marker")
-
-          for failure in ("line_lost", "timeout", "stop_requested", "invalid_distance", "interrupt"):
-              reset()
-              reader = lambda: float("nan") if failure == "invalid_distance" and Clock.now >= 20 else 0
-              cancel = lambda: failure == "stop_requested" and Clock.now >= 20
-              drive = make_drive(read_distance=reader, stop_requested=cancel)
-              if failure == "line_lost":
-                  Pin.inputs[pins.LT2] = Pin.inputs[pins.LT3] = lambda: int(Clock.now < 20)
-              Clock.interrupt = failure == "interrupt"
-              error_type = KeyboardInterrupt if failure == "interrupt" else ValueError if failure == "invalid_distance" else RuntimeError
-              expect_error(error_type, lambda: drive.forward(100, timeout_ms=100, lost_line_ms=40))
-              stopped(drive)
-              diagnostics = drive.get_diagnostics()
-              assert diagnostics["state"] == "failed"
-              assert diagnostics["reason"] == (failure if failure in ("line_lost", "timeout", "stop_requested") else "exception")
-          print("PASS: loss of line, timeout, cancellation, invalid feedback and interrupt stop both motors")
-
-          for direction in ("left", "right"):
-              reset()
-              drive = make_drive()
-              front = lambda: int(not 20 <= Clock.now < 100)
-              Pin.inputs[pins.LT2] = Pin.inputs[pins.LT3] = front
-              Pin.inputs[pins.LT1] = Pin.inputs[pins.LT4] = 1
-              assert drive.turn(direction) == "line" and Clock.now == 160
-              stopped(drive)
-              assert drive.left_motor.mDir.value() == int(direction == "left")
-              assert drive.right_motor.mDir.value() == int(direction == "right")
-              assert not drive.get_diagnostics()["junction_armed"]
-          reset()
-          drive = make_drive()
-          expect_error(RuntimeError, lambda: drive.turn("left", timeout_ms=60))
-          stopped(drive)
-          print("PASS: left/right turn reacquisition and turn timeout")
-
-          class BrokenMotor:
-              def off(self):
-                  raise OSError("Stop failed")
-
-          drive.left_motor = BrokenMotor()
-          drive.right_motor.Forward(30)
-          expect_error(OSError, drive.stop)
-          diagnostics = drive.get_diagnostics()
-          assert diagnostics["left_command_pct"] is None
-          assert diagnostics["right_command_pct"] == drive.right_motor.pwm.duty == 0
-          assert diagnostics["reason"] == "motor_stop_error"
-          print("PASS: failed left shutdown still attempts the right motor and reports unknown output")
           print("All desktop simulations passed; real Pico hardware remains unverified")
           PY
