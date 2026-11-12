@@ -90,7 +90,11 @@ The left/right motor assignment and settling pause above are examples; increase 
 
 ### Line following in `pid.py`
 
-`follow_line()` reads GP19 and GP18 once per iteration and prints both negated readings, the correction and the two motor commands. Matching readings command 50% on both wheels. Different readings command 45% and 55%, with the order set by the sign of the error. Integral accumulation is commented out.
+`follow_line()` reads GP19 and GP18 once per iteration. Different readings command 45% and 55%, with the order set by the sign of the error. When that correction ends with both sensors on white, it applies a fixed **opposite** correction for **100 ms**: a previous 45/55 command becomes 55/45, and vice versa. It then returns to 50/50. Continuous white does not retrigger the action; a new unequal reading or both-black reading cancels it immediately. Timing uses `ticks_ms()`/`ticks_diff()` without blocking sensor sampling. Integral accumulation remains disabled. Both motors stop if the loop exits or raises, including Ctrl+C.
+
+Defaults are `counter_steer=5` (correction about the 50% base, so wheel commands are 45/55, a 10-percentage-point difference), `counter_steer_ms=100`, and `black_level=0` (white=1). Set `counter_steer_ms=0` to disable the extra action. These are PWM commands and elapsed milliseconds, not measured wheel speed or millimetres of travel. The physical steering direction, black/white polarity and effect on S-shaped oscillation are **未实机验证**.
+
+For serial diagnostics, change the call in `main.py` to `follow_line(motor1, motor2, input1, input2, debug=True)`. Logging is off by default; when enabled it records state changes and otherwise at most once every 200 ms. Records reuse the current samples and include raw levels, configured black level, white/valid decisions, current/previous error, P/I terms, applied correction, elapsed counter-steer time and commanded forward PWM percentages; loop exit emits a stop reason. Confirm `black_level` and left/right wheel assignment on the robot before tuning the duration or correction.
 
 ## Earlier sensor bench
 
