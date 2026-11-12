@@ -138,6 +138,7 @@ jobs:
           import functions
           import main
           import motor
+          import pid
 
           assert not (Pin.instances or PWM.instances or I2C.instances)
           print("PASS: imports do not initialise hardware")
@@ -164,10 +165,72 @@ jobs:
           Pin.inputs[18] = iter((0, 0, 0, 1, 1)).__next__
           expect_error(StopIteration, main.main)
           assert Clock.now == 500
-          for pwm, speeds in zip(PWM.instances, ((50, 50, 45, 45, 55, 50), (50, 50, 55, 55, 45, 50))):
-              assert pwm.history == [0] + [int(65535 * speed / 100) for speed in speeds]
+          for pwm, speeds in zip(PWM.instances, ((50, 50, 45, 45, 55, 45), (50, 50, 55, 55, 45, 55))):
+              assert pwm.history == [0] + [int(65535 * speed / 100) for speed in speeds] + [0]
           assert len(PWM.instances) == 2
           print("PASS: line-following startup and both wheel commands")
+
+          # Timestamps and raw levels model black=0, white=1 without real sleeps.
+          def check_follow(samples, expected, **options):
+              reset()
+              left = motor.Motor(main.MOTOR3_DIR, main.MOTOR3_PWM)
+              right = motor.Motor(main.MOTOR4_DIR, main.MOTOR4_PWM)
+              rows = iter(samples)
+              current = None
+
+              def read_first():
+                  nonlocal current
+                  current = next(rows)
+                  Clock.now = current[0]
+                  return current[1]
+
+              Pin.inputs[19] = read_first
+              Pin.inputs[18] = lambda: current[2]
+              first, second = Pin(19), Pin(18)
+              expect_error(StopIteration, lambda: pid.follow_line(left, right, first, second, **options))
+              for pwm, speeds in zip((left.pwm, right.pwm), zip(*expected)):
+                  assert pwm.history == [0] + [int(65535 * speed / 100) for speed in speeds] + [0]
+              assert second.reads == len(samples)
+              assert first.reads == len(samples) + 1
+
+          check_follow(
+              [(0, 1, 1), (1, 1, 0), (10, 1, 1), (109, 1, 1), (110, 1, 1), (111, 1, 1)],
+              [(50, 50), (45, 55), (55, 45), (55, 45), (50, 50), (50, 50)],
+          )
+          check_follow(
+              [(0, 0, 1), (10, 1, 1), (50, 1, 0), (60, 1, 1), (160, 1, 1)],
+              [(55, 45), (45, 55), (45, 55), (55, 45), (50, 50)],
+          )
+          check_follow(
+              [(0, 1, 0), (10, 0, 0), (20, 1, 1), (30, 0, 1), (40, 1, 1), (50, 0, 0)],
+              [(45, 55), (50, 50), (50, 50), (55, 45), (45, 55), (50, 50)],
+          )
+          check_follow(
+              [(0, 1, 0), (10, 1, 1)], [(45, 55), (50, 50)], counter_steer_ms=0,
+          )
+          check_follow(
+              [(0, 1, 0), (10, 0, 0), (110, 0, 0)],
+              [(45, 55), (55, 45), (50, 50)], black_level=1,
+          )
+          reset()
+          left = motor.Motor(main.MOTOR3_DIR, main.MOTOR3_PWM)
+          right = motor.Motor(main.MOTOR4_DIR, main.MOTOR4_PWM)
+
+          def interrupted_read():
+              raise KeyboardInterrupt
+
+          Pin.inputs[19] = interrupted_read
+          expect_error(KeyboardInterrupt, lambda: pid.follow_line(left, right, Pin(19), Pin(18)))
+          assert left.pwm.duty == right.pwm.duty == 0
+          # A failed wheel command must still disable both outputs.
+          Pin.inputs[19], Pin.inputs[18] = 1, 0
+          def failed_forward(speed):
+              raise OSError("Motor command failed")
+
+          right.Forward = failed_forward
+          expect_error(OSError, lambda: pid.follow_line(left, right, Pin(19), Pin(18)))
+          assert left.pwm.duty == right.pwm.duty == 0
+          print("PASS: opposite counter-steer, 100 ms deadline, edge-only trigger, cancellation and shutdown")
 
           reset()
           servo = functions.Servo(main.SERVO1)
