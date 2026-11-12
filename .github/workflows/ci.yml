@@ -140,7 +140,7 @@ jobs:
 
           import functions
           import main
-          import sensor_tests
+          import motor
 
           assert not (Pin.instances or PWM.instances or I2C.instances)
           print("PASS: imports do not initialise hardware")
@@ -229,6 +229,32 @@ jobs:
           print("PASS: PWM bounds, direction changes, servo clamping and timed shutdown")
 
           reset()
+          left = motor.Motor(pins.MOTOR3_DIR, pins.MOTOR3_PWM)
+          right = motor.Motor(pins.MOTOR4_DIR, pins.MOTOR4_PWM)
+          for direction, levels in (("left", (1, 0)), ("right", (0, 1))):
+              motor.rotate(left, right, speed=40, direction=direction)
+              assert (left.mDir.value(), right.mDir.value()) == levels
+              assert left.pwm.duty == right.pwm.duty == 26214
+          motor.timer_forward(left, right, 0.25, speed=60)
+          assert left.mDir.value() == right.mDir.value() == 0
+          assert left.pwm.history[-2:] == right.pwm.history[-2:] == [39321, 0]
+          motor.timer_rotate(left, right, 0.5)
+          assert (left.mDir.value(), right.mDir.value()) == (1, 0)
+          assert left.pwm.history[-2:] == right.pwm.history[-2:] == [19660, 0]
+          assert Clock.now == 750
+          for action in (motor.timer_forward, motor.timer_rotate):
+              Clock.interrupt = True
+              before = len(left.pwm.history), len(right.pwm.history)
+              action(left, right, 0)
+              assert (len(left.pwm.history), len(right.pwm.history)) == (before[0] + 1, before[1] + 1)
+              expect_error(KeyboardInterrupt, lambda: action(left, right, 1))
+              assert left.pwm.duty == right.pwm.duty == 0
+          print("PASS: motor module turns, timed movements and interrupted stops")
+
+          reset()
+          import sensor_tests
+          assert not (Pin.instances or PWM.instances or I2C.instances)
+
           Pin.inputs[pins.CRASHER1] = lambda: (Clock.now // 5) % 2
           summary = test_sensor("crasher_left", samples=3, interval_ms=5, verbose=False)
           stats = summary["sensors"]["crasher_left"]
