@@ -1,5 +1,6 @@
 from machine import Pin, PWM
 from motor import Motor
+from pid import follow_line
 from time import sleep
 
 LT1 = 18
@@ -40,37 +41,11 @@ def main():
     input1 = Pin(input1_pin, Pin.IN, Pin.PULL_UP) # Think carefully whether you need pull up or pull down
     input2 = Pin(input2_pin, Pin.IN, Pin.PULL_UP)
 
-    accum_err = 0.0
-
-    k_i = 1.0
-    k_p = 5.0
-
-    accum_err = 0.0
-
     sleep(0.5)
     motor1.Forward(speed=50)
     motor2.Forward(speed=50)
+    follow_line(motor1, motor2, input1, input2)
 
-
-    # ---------------------------MAIN LOOP-------------------------
-    while True:
-        # Poll the value
-        value1 = input1.value()
-        value2 = input2.value()
-        value1 *= -1
-        value2 *= -1
-        err = value2 - value1
-        # accum_err += err
-
-        u = k_i * accum_err + k_p * err
-
-        speed1 = int(50 - u)
-        speed2 = int(50 + u)
-        motor1.Forward(speed = speed1)
-        motor2.Forward(speed = speed2)
-
-        print(f"{value1}, {value2}, {u}, {speed1}, {speed2}")
-        # sleep(0.2)
 
 if __name__ == "__main__":
     main()

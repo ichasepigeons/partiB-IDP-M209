@@ -4,7 +4,7 @@ Robot code lives in `Codes/`. `functions.py` provides the five hardware wrappers
 
 GPIO assignments are centralised in [`Codes/def.py`](Codes/def.py); see the [pin-definition guide](Codes/README.md#pin-definitions-in-defpy). Values are GP numbers, not physical header-pin numbers. Since `def` is a Python keyword, load the file with `pins = __import__("def")`, then use its constants instead of literal GPIO numbers. Change the assignments there and restart the program after rewiring.
 
-`Codes/main.py` is now a **manual sensor bench menu**, not an autonomous driving program. It calls `test_func()` to test one device at a time: four trackers on GP18-GP21, left/right collision switches on GP22/GP26 (the second is optional), and a VL53L0X on I²C0 SDA GP8 / SCL GP9. Only the selected device/group is initialised; no motor/servo objects or PWM outputs are created. See the [wiring table, deployment and test instructions](Codes/README.md#sensor-bench-mainpy-and-sensor_testspy). The assignments are proposed wiring, not hardware-verified connections; use the course-required protection/interface board and 3.3 V sensors.
+`Codes/main.py` starts both motors at 50% after 0.5 seconds. It passes the motors and tracker inputs on GP19 and GP18 to `follow_line()` in `Codes/pid.py`. Upload `main.py`, `motor.py` and `pid.py` together.
 
 | Device | Construction example | Interface |
 | --- | --- | --- |
@@ -40,14 +40,14 @@ print(crasher.get_pressed())
 
 Use Thonny with the Pico's MicroPython interpreter, not desktop Python. Follow the course's 3.3 V sensor and interface/isolation requirements before connecting hardware; these wrappers do not replace electrical protection. [GitHub Actions](.github/workflows/ci.yml) checks source syntax, verifies the copied driver and runs hardware-free smoke simulations on Python 3.11 and 3.13. It uses the standard library without adding a test framework; `SampleCodes/sw/test_*.py` remain hardware demonstrations. Real hardware readings, direction, polarity and servo travel still need bench verification.
 
-### Distance control and line-guided turns (`Codes/pid.py`)
+### Distance control and line-guided turns (`Codes/pid_drive.py`)
 
-`PIDDrive` uses the existing `Motor` and `Tracker` objects. Importing `pid` does not initialise hardware or start movement. Supply the trackers in **outer left, front left, front right, outer right** order. The two outer sensors are mounted on the **wheel axle** to detect junctions; the other two are at the **front** for steering and turn completion. `get_line()` must mean "on the track" (white for the default tracker configuration).
+`PIDDrive` uses the existing `Motor` and `Tracker` objects. Importing `pid_drive` does not initialise hardware or start movement. Supply the trackers in **outer left, front left, front right, outer right** order. The two outer sensors are mounted on the **wheel axle** to detect junctions; the other two are at the **front** for steering and turn completion. `get_line()` must mean "on the track" (white for the default tracker configuration).
 
 With hardware objects and a validated distance-reading function already configured, this example selects a left turn at a junction:
 
 ```python
-from pid import PIDDrive
+from pid_drive import PIDDrive
 
 drive = PIDDrive(
     left_motor,
