@@ -1,105 +1,76 @@
-from sensor_tests import run_sensor_test
+from machine import Pin, PWM
+from motor import Motor
+from time import sleep
 
-pins = __import__("def")
+LT1 = 18
+LT2 = 19
+LT3 = 20
+LT4 = 21
 
-SENSOR_CONFIG = {
-    "trackers": (
-        {"name": "outer_left", "pin": pins.LT1, "line_level": 1, "pull": "up"},
-        {"name": "front_left", "pin": pins.LT2, "line_level": 1, "pull": "up"},
-        {"name": "front_right", "pin": pins.LT3, "line_level": 1, "pull": "up"},
-        {"name": "outer_right", "pin": pins.LT4, "line_level": 1, "pull": "up"},
-    ),
-    "crashers": (
-        {"name": "crasher_left", "pin": pins.CRASHER1, "active_level": 0, "pull": "up"},
-        {"name": "crasher_right", "pin": pins.CRASHER2, "active_level": 0, "pull": "up"},
-    ),
-    "gravity": {
-        "i2c_id": pins.GRAVITY_I2C_ID,
-        "sda": pins.GRAVITY_SDA,
-        "scl": pins.GRAVITY_SCL,
-        "freq": pins.GRAVITY_I2C_FREQ,
-        "address": pins.GRAVITY_ADDRESS,
-        "test_min_mm": 30,
-        "test_max_mm": 2000,
-    },
-}
+CRASHER1 = 22
+CRASHER2 = 26
 
-SAMPLES = 40
-INTERVAL_MS = 250
-TEST_NAMES = (
-    "crasher_left",
-    "crasher_right",
-    "outer_left",
-    "front_left",
-    "front_right",
-    "outer_right",
-    "trackers",
-    "i2c",
-    "gravity",
-)
+MOTOR1_DIR = 0
+MOTOR1_PWM = 1
+MOTOR2_DIR = 3
+MOTOR2_PWM = 2
+MOTOR3_DIR = 4
+MOTOR3_PWM = 5
+MOTOR4_DIR = 7
+MOTOR4_PWM = 6
 
+SERVO1 = 15
+SERVO2 = 13
 
-def test_func(sensor="crasher_left", samples=SAMPLES, interval_ms=INTERVAL_MS, verbose=True):
-    return run_sensor_test(
-        sensor,
-        SENSOR_CONFIG,
-        samples=samples,
-        interval_ms=interval_ms,
-        verbose=verbose,
-    )
-
-
-def show_wiring():
-    print("Sensor signals -> protection/interface board -> PicoBot GPIO")
-    for config in SENSOR_CONFIG["trackers"]:
-        print("{}: GP{}, line_level={}, pull={}".format(
-            config["name"], config["pin"], config["line_level"], config["pull"]
-        ))
-    for config in SENSOR_CONFIG["crashers"]:
-        print("{}: GP{}, active_level={}, pull={}".format(
-            config["name"], config["pin"], config["active_level"], config["pull"]
-        ))
-    config = SENSOR_CONFIG["gravity"]
-    print("VL53L0X: I2C{}, SDA GP{}, SCL GP{}, {} Hz, address 0x{:02x}".format(
-        config["i2c_id"], config["sda"], config["scl"], config["freq"], config["address"]
-    ))
-
+# GRAVITY_I2C_ID = 0
+# GRAVITY_SDA = 8
+# GRAVITY_SCL = 9
+# GRAVITY_I2C_FREQ = 100000
+# GRAVITY_ADDRESS = 0x29
 
 def main():
-    print("PicoBot sensor bench: no motor or servo commands.")
-    print("Power OFF before rewiring. Use 3.3 V sensors and protected I/O.")
-    print("Polarity is provisional; compare raw_level with the real surface/switch.")
-    show_wiring()
-    try:
-        while True:
-            print("\nChoose one test; only that device/group will be initialised:")
-            for index, name in enumerate(TEST_NAMES):
-                print("{}: {}".format(index + 1, name))
-            command = input("Test number/name, or q to return to REPL: ").strip().lower()
-            if command in ("q", "quit", "exit"):
-                return
-            if command.isdigit():
-                index = int(command) - 1
-                command = TEST_NAMES[index] if 0 <= index < len(TEST_NAMES) else ""
-            if command not in TEST_NAMES:
-                print("Unknown test. No hardware was initialised.")
-                continue
-            if command.startswith("crasher_"):
-                print("Press and release this switch several times during sampling.")
-            elif command in ("i2c", "gravity"):
-                print("Expected I2C address: 0x{:02x}".format(SENSOR_CONFIG["gravity"]["address"]))
-                if command == "gravity":
-                    print("Move a flat target 100-500 mm away from the sensor.")
-            else:
-                print("Move black and white surfaces under the selected tracker(s).")
-            if command != "i2c":
-                print("{} samples, {} ms delay between reads. Ctrl+C exits to REPL.".format(
-                    SAMPLES, INTERVAL_MS
-                ))
-            test_func(command)
-    except (KeyboardInterrupt, EOFError):
-        print("\nSensor bench stopped; returning to REPL.")
 
+    # ---------------------------INIT---------------------------
+    # Motors
+    motor1 = Motor(dirPin=MOTOR3_DIR, PWMPin=MOTOR3_PWM)
+    motor2 = Motor(dirPin=MOTOR4_DIR, PWMPin=MOTOR4_PWM)
+    # Tracking sensor
+    input1_pin = 19  
+    input2_pin = 18
+    input1 = Pin(input1_pin, Pin.IN, Pin.PULL_UP) # Think carefully whether you need pull up or pull down
+    input2 = Pin(input2_pin, Pin.IN, Pin.PULL_UP)
+
+    accum_err = 0.0
+
+    k_i = 1.0
+    k_p = 5.0
+
+    accum_err = 0.0
+
+    sleep(0.5)
+    motor1.Forward(speed=50)
+    motor2.Forward(speed=50)
+
+
+    # ---------------------------MAIN LOOP-------------------------
+    while True:
+        # Poll the value
+        value1 = input1.value()
+        value2 = input2.value()
+        value1 *= -1
+        value2 *= -1
+        err = value2 - value1
+        # accum_err += err
+
+        u = k_i * accum_err + k_p * err
+
+        speed1 = int(50 - u)
+        speed2 = int(50 + u)
+        motor1.Forward(speed = speed1)
+        motor2.Forward(speed = speed2)
+
+        print(f"{value1}, {value2}, {u}, {speed1}, {speed2}")
+        # sleep(0.2)
 
 if __name__ == "__main__":
     main()
