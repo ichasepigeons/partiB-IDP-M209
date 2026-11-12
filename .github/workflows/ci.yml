@@ -42,7 +42,6 @@ jobs:
       - name: Simulate robot software without hardware
         run: |
           python - <<'PY'
-          import builtins
           import contextlib
           import copy
           import io
@@ -141,7 +140,6 @@ jobs:
 
           import functions
           import main
-          import pid
           import sensor_tests
 
           assert not (Pin.instances or PWM.instances or I2C.instances)
@@ -162,22 +160,49 @@ jobs:
                   return
               raise AssertionError("Expected " + error_type.__name__)
 
+          # Exercise the line-following entry point with a finite sequence of pin readings.
+          reset()
+          main.sleep = lambda seconds: Clock.sleep_ms(seconds * 1000)
+          Pin.inputs[19] = iter((0, 1, 1, 0, 1)).__next__
+          Pin.inputs[18] = iter((0, 0, 0, 1, 1)).__next__
+          expect_error(StopIteration, main.main)
+          assert Clock.now == 500
+          for pwm, speeds in zip(PWM.instances, ((50, 50, 45, 45, 55, 50), (50, 50, 55, 55, 45, 50))):
+              assert pwm.history == [0] + [int(65535 * speed / 100) for speed in speeds]
+          assert len(PWM.instances) == 2
+          print("PASS: line-following startup and both wheel commands")
+
+          pins = functions.pins
+          SENSOR_CONFIG = {
+              "trackers": (
+                  {"name": "outer_left", "pin": pins.LT1, "line_level": 1, "pull": "up"},
+                  {"name": "front_left", "pin": pins.LT2, "line_level": 1, "pull": "up"},
+                  {"name": "front_right", "pin": pins.LT3, "line_level": 1, "pull": "up"},
+                  {"name": "outer_right", "pin": pins.LT4, "line_level": 1, "pull": "up"},
+              ),
+              "crashers": (
+                  {"name": "crasher_left", "pin": pins.CRASHER1, "active_level": 0, "pull": "up"},
+                  {"name": "crasher_right", "pin": pins.CRASHER2, "active_level": 0, "pull": "up"},
+              ),
+              "gravity": {
+                  "i2c_id": pins.GRAVITY_I2C_ID,
+                  "sda": pins.GRAVITY_SDA,
+                  "scl": pins.GRAVITY_SCL,
+                  "freq": pins.GRAVITY_I2C_FREQ,
+                  "address": pins.GRAVITY_ADDRESS,
+                  "test_min_mm": 30,
+                  "test_max_mm": 2000,
+              },
+          }
+
+          def test_sensor(sensor, **kwargs):
+              return sensor_tests.run_sensor_test(sensor, SENSOR_CONFIG, **kwargs)
+
           def motor_pair():
-              pins = main.pins
               return (
                   functions.Motor(pins.MOTOR3_DIR, pins.MOTOR3_PWM),
                   functions.Motor(pins.MOTOR4_DIR, pins.MOTOR4_PWM),
               )
-
-          def stopped(drive):
-              assert drive.left_motor.pwm.duty == drive.right_motor.pwm.duty == 0
-
-          def make_drive(**kwargs):
-              pins = main.pins
-              for pin, level in ((pins.LT1, 0), (pins.LT2, 1), (pins.LT3, 1), (pins.LT4, 0)):
-                  Pin.inputs[pin] = level
-              trackers = [functions.Tracker(pin) for pin in (pins.LT1, pins.LT2, pins.LT3, pins.LT4)]
-              return pid.PIDDrive(*motor_pair(), trackers, coast_ms=0, **kwargs)
 
           reset()
           left, right = motor_pair()
@@ -188,7 +213,7 @@ jobs:
           assert left.mDir.value() == 1 and left.pwm.history[-2] == 0
           for speed in (-1, 101, float("nan"), float("inf")):
               expect_error(ValueError, lambda: left.Forward(speed))
-          servo = functions.Servo(main.pins.SERVO1)
+          servo = functions.Servo(pins.SERVO1)
           assert servo.servo.duty == 0
           servo.set_angle(-10)
           assert servo.servo.duty == servo.MIN_DUTY
@@ -204,8 +229,8 @@ jobs:
           print("PASS: PWM bounds, direction changes, servo clamping and timed shutdown")
 
           reset()
-          Pin.inputs[main.pins.CRASHER1] = lambda: (Clock.now // 5) % 2
-          summary = main.test_func("crasher_left", samples=3, interval_ms=5, verbose=False)
+          Pin.inputs[pins.CRASHER1] = lambda: (Clock.now // 5) % 2
+          summary = test_sensor("crasher_left", samples=3, interval_ms=5, verbose=False)
           stats = summary["sensors"]["crasher_left"]
           assert stats["samples"] == 3 and stats["transitions"] == 2
           assert stats["low_count"] == 2 and stats["high_count"] == 1
@@ -213,21 +238,21 @@ jobs:
           assert len(Pin.instances) == 1 and Pin.instances[0].reads == 3
           assert not (PWM.instances or I2C.instances)
           reset()
-          summary = main.test_func("trackers", samples=2, interval_ms=5, verbose=False)
+          summary = test_sensor("trackers", samples=2, interval_ms=5, verbose=False)
           assert len(summary["sensors"]) == len(Pin.instances) == 4
           assert all(pin.reads == 2 for pin in Pin.instances)
-          config = copy.deepcopy(main.SENSOR_CONFIG)
-          config["trackers"][0]["pin"] = main.pins.MOTOR3_DIR
+          config = copy.deepcopy(SENSOR_CONFIG)
+          config["trackers"][0]["pin"] = pins.MOTOR3_DIR
           reset()
           expect_error(ValueError, lambda: sensor_tests.run_sensor_test("trackers", config, verbose=False))
           assert not (Pin.instances or PWM.instances or I2C.instances)
           print("PASS: selected sensors, single-sample diagnostics and reserved-pin rejection")
 
           reset()
-          summary = main.test_func("i2c", verbose=False)
+          summary = test_sensor("i2c", verbose=False)
           assert summary["reason"] == "scan_complete" and summary["expected_found"]
           reset()
-          summary = main.test_func("gravity", samples=3, interval_ms=5, verbose=False)
+          summary = test_sensor("gravity", samples=3, interval_ms=5, verbose=False)
           assert summary["completed_samples"] == 3
           assert summary["sensors"]["gravity"]["last"]["raw_mm"] == 250
           assert summary["sensors"]["gravity"]["last"]["valid"] is None
@@ -238,102 +263,9 @@ jobs:
               I2C.fail_range = not missing
               output = io.StringIO()
               with contextlib.redirect_stdout(output):
-                  expect_error(OSError, lambda: main.test_func("gravity", samples=1))
+                  expect_error(OSError, lambda: test_sensor("gravity", samples=1))
               assert "'reason': 'exception'" in output.getvalue()
           print("PASS: I2C scan, real course-driver calls and sensor error propagation")
 
-          reset()
-          commands = iter(("invalid", "1", "q"))
-          original_input = builtins.input
-          try:
-              builtins.input = lambda prompt: next(commands)
-              with contextlib.redirect_stdout(io.StringIO()):
-                  main.main()
-          finally:
-              builtins.input = original_input
-          assert len(Pin.instances) == 1 and Pin.instances[0].number == main.pins.CRASHER1
-          assert not (PWM.instances or I2C.instances)
-          print("PASS: manual menu selects one device and exits without motor outputs")
-
-          controller = pid.PID(1, ki=1, kd=0.1, min_output=-100, max_output=100)
-          assert controller.update(2, 0.5) == 3
-          assert abs(controller.update(1, 0.5) - 2.3) < 1e-9
-          expect_error(ValueError, lambda: controller.update(1, 0))
-          controller = pid.PID(1, ki=1, max_output=10)
-          assert controller.update(100, 1) == 10 and controller.integral == 0
-          print("PASS: PID terms, saturation, anti-windup and timestep validation")
-
-          reset()
-          drive = make_drive(read_distance=lambda: Clock.now * 2)
-          assert drive.forward(100, tolerance_mm=0) == "distance"
-          stopped(drive)
-          assert drive.get_diagnostics()["travelled_mm"] >= 100
-          reset()
-          drive = make_drive(read_distance=lambda: -Clock.now * 2, distance_sign=-1, right_forward=-1)
-          Pin.inputs[main.pins.LT3] = 0
-          assert drive.forward(100, tolerance_mm=0) == "distance"
-          stopped(drive)
-          diagnostics = drive.get_diagnostics()
-          assert diagnostics["steer_pct"] == -5
-          assert diagnostics["left_requested_pct"] < diagnostics["right_requested_pct"]
-          assert drive.right_motor.mDir.value() == 1
-          assert diagnostics["pid"]["max_output"] == 20
-          print("PASS: measured distance, front steering and electrical direction mapping")
-
-          reset()
-          drive = make_drive(read_distance=lambda: Clock.now)
-          marker = lambda: int(20 <= Clock.now < 120 or Clock.now >= 220)
-          Pin.inputs[main.pins.LT1] = Pin.inputs[main.pins.LT4] = marker
-          assert drive.forward(1000, stop_at_junction=True) == "junction" and Clock.now == 80
-          stopped(drive)
-          assert drive.forward(1000, stop_at_junction=True) == "junction" and Clock.now == 280
-          stopped(drive)
-          print("PASS: junction debounce and re-arming ignore the previous marker")
-
-          for failure in ("line_lost", "timeout", "stop_requested", "invalid_distance", "interrupt"):
-              reset()
-              reader = lambda: float("nan") if failure == "invalid_distance" and Clock.now >= 20 else 0
-              cancel = lambda: failure == "stop_requested" and Clock.now >= 20
-              drive = make_drive(read_distance=reader, stop_requested=cancel)
-              if failure == "line_lost":
-                  Pin.inputs[main.pins.LT2] = Pin.inputs[main.pins.LT3] = lambda: int(Clock.now < 20)
-              Clock.interrupt = failure == "interrupt"
-              error_type = KeyboardInterrupt if failure == "interrupt" else ValueError if failure == "invalid_distance" else RuntimeError
-              expect_error(error_type, lambda: drive.forward(100, timeout_ms=100, lost_line_ms=40))
-              stopped(drive)
-              diagnostics = drive.get_diagnostics()
-              assert diagnostics["state"] == "failed"
-              assert diagnostics["reason"] == (failure if failure in ("line_lost", "timeout", "stop_requested") else "exception")
-          print("PASS: loss of line, timeout, cancellation, invalid feedback and interrupt stop both motors")
-
-          for direction in ("left", "right"):
-              reset()
-              drive = make_drive()
-              front = lambda: int(not 20 <= Clock.now < 100)
-              Pin.inputs[main.pins.LT2] = Pin.inputs[main.pins.LT3] = front
-              Pin.inputs[main.pins.LT1] = Pin.inputs[main.pins.LT4] = 1
-              assert drive.turn(direction) == "line" and Clock.now == 160
-              stopped(drive)
-              assert drive.left_motor.mDir.value() == int(direction == "left")
-              assert drive.right_motor.mDir.value() == int(direction == "right")
-              assert not drive.get_diagnostics()["junction_armed"]
-          reset()
-          drive = make_drive()
-          expect_error(RuntimeError, lambda: drive.turn("left", timeout_ms=60))
-          stopped(drive)
-          print("PASS: left/right turn reacquisition and turn timeout")
-
-          class BrokenMotor:
-              def off(self):
-                  raise OSError("Stop failed")
-
-          drive.left_motor = BrokenMotor()
-          drive.right_motor.Forward(30)
-          expect_error(OSError, drive.stop)
-          diagnostics = drive.get_diagnostics()
-          assert diagnostics["left_command_pct"] is None
-          assert diagnostics["right_command_pct"] == drive.right_motor.pwm.duty == 0
-          assert diagnostics["reason"] == "motor_stop_error"
-          print("PASS: failed left shutdown still attempts the right motor and reports unknown output")
           print("All desktop simulations passed; real Pico hardware remains unverified")
           PY

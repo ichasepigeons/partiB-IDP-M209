@@ -1,6 +1,6 @@
 # Codes
 
-Robot software for the PicoBot, written for MicroPython. `def.py` holds GPIO assignments, `functions.py` supplies low-level hardware interfaces, `pid.py` contains PID calculations and closed-loop movement, and `main.py` currently runs the manual sensor bench through `sensor_tests.py`. Autonomous task sequencing has not been added.
+The PicoBot runs MicroPython. Upload `main.py`, `motor.py` and `pid.py` together for two-sensor line following. On startup, `main.py` waits 0.5 seconds, commands both motors forward at 50%, then calls `follow_line()`.
 
 ## Current files
 
@@ -8,8 +8,8 @@ Robot software for the PicoBot, written for MicroPython. `def.py` holds GPIO ass
 | --- | --- |
 | [def.py](def.py) | Central GPIO assignments and the distance sensor's I²C settings. Contains constants only; does not initialise hardware. |
 | [functions.py](functions.py) | Hardware wrappers for motors, servos, line trackers, the distance sensor and collision switches, plus two-motor movement helpers. Higher-level code uses these interfaces instead of handling GPIO, PWM and I²C directly. |
-| [pid.py](pid.py) | `PID` calculations and `PIDDrive`: distance-controlled forward movement with discrete line correction, line-guided left/right turns, shutdown protections and cached diagnostics. Uses the hardware wrappers rather than accessing GPIO directly. |
-| [main.py](main.py) | Manual sensor-test menu, per-sensor polarity/pull configuration, wiring display and the public `test_func()` entry point. Does not start movement. |
+| [pid.py](pid.py) | Two-sensor line-following loop used by the current main program. |
+| [main.py](main.py) | Initialises the two motors and tracker inputs and starts line following. |
 | [sensor_tests.py](sensor_tests.py) | Selected-device initialisation, digital/raw range sampling, I²C scan, bounded-memory summaries and error/interrupt diagnostics. |
 | [libs/VL53L0X/VL53L0X.py](libs/VL53L0X/VL53L0X.py) | MicroPython driver for the VL53L0X laser distance sensor. Handles sensor setup, I²C communication and distance measurements. Used internally by `Gravity` in `functions.py`; copied from the course's `SampleCodes/sw/libs/VL53L0X/VL53L0X.py`. |
 | `README.md` | This guide to the folder's files, responsibilities and deployment. |
@@ -45,8 +45,6 @@ from functions import Tracker
 pins = __import__("def")
 trackers = [Tracker(pin=pin) for pin in (pins.LT1, pins.LT2, pins.LT3, pins.LT4)]
 ```
-
-This list is already in the order required by `PIDDrive`: outer left, front left, front right, outer right.
 
 ### Hardware interfaces in `functions.py`
 
@@ -87,15 +85,15 @@ timer_rotate(left_motor, right_motor, duration=1, speed=30, direction="right")
 
 The left/right motor assignment and settling pause above are examples; increase the pause if the wheels need longer to slow. The helpers assume `Forward()` moves each wheel toward the front of the robot. Verify both wheels' physical direction and the left/right motor assignment before running these examples; the electrical direction names alone do not establish the robot's motion. Use `try/finally` to call `off()` on both motors when using the continuous `rotate` helper.
 
-### Distance and line control in `pid.py`
+### Line following in `pid.py`
 
-`PID` supplies reusable PID calculations. `PIDDrive.forward()` controls measured travel while the two front trackers provide discrete left/right corrections. The two outer trackers sit on the wheel axle and detect junctions; they do not steer the robot. `PIDDrive.turn()` rotates until the front trackers leave the old line and reacquire a new one, without adding a sensor-to-axle approach movement. Pass trackers in `[outer_left, front_left, front_right, outer_right]` order.
+`follow_line()` reads GP19 and GP18 once per iteration and prints both negated readings, the correction and the two motor commands. Matching readings command 50% on both wheels. Different readings command 45% and 55%, with the order set by the sign of the error. Integral accumulation is commented out.
 
-See the [distance-control guide](../README.md#distance-control-and-line-guided-turns-codespidpy) for construction, feedback requirements, calibration, shutdown behaviour and `get_diagnostics()`. These are blocking movement calls, not a background controller. The repository does not currently supply an encoder/heading driver; a suitable distance callback is required for nonzero forward travel. Desktop simulations do not establish that the robot is calibrated or safe to run on the track.
+## Earlier sensor bench
 
-## Sensor bench: `main.py` and `sensor_tests.py`
+The instructions below apply to the [previous sensor-bench main.py](https://github.com/ichasepigeons/partiB-IDP-M209/blob/0064d91/Codes/main.py). The current `main.py` drives the motors automatically.
 
-`main.py` now starts a manual sensor-test menu, not the autonomous robot task. Importing `main` or `sensor_tests` does not initialise hardware. The menu waits for a choice before constructing any devices, and only constructs the selected sensor or group. Neither file constructs motors/servos, creates PWM outputs, imports the course test scripts, or starts PID movement. Disconnect motor/actuator power for bench work; this program is not an emergency stop for outputs left running by another program.
+The bench entry point starts a manual sensor-test menu. Importing `main` or `sensor_tests` does not initialise hardware. The menu waits for a choice before constructing any devices, and only constructs the selected sensor or group. Neither file constructs motors/servos, creates PWM outputs, imports the course test scripts, or starts PID movement. Disconnect motor/actuator power for bench work; this program is not an emergency stop for outputs left running by another program.
 
 ### Proposed bench wiring
 
@@ -154,7 +152,7 @@ test_func("outer_left", samples=None)  # Continuous sampling until Ctrl+C.
 - Ranging records contain `raw_mm`, `read_ok`, `within_test_range` and the configured 30-2000 mm plausibility bounds. The copied driver does not expose measurement quality/range status, so `valid` and `range_status` remain `None`, even when the value lies inside the bounds. This is **not validated movement feedback**. Zero or unusually large readings remain visible rather than being replaced by a normal distance. Summary minimum/maximum values and in-range counts reuse those raw samples.
 - An exception summary names the current sensor/stage and includes the error and any earlier samples. An I²C scan reports addresses in hexadecimal plus `expected_found`; an absent `0x29` stops the gravity test before driver initialisation. An empty scan is not silently reported as a working distance sensor. No hardware error is converted into a normal boolean/distance reading.
 
-[GitHub Actions](../.github/workflows/ci.yml) checks source syntax and the copied driver's integrity, then runs standard-library smoke simulations on Python 3.11 and 3.13. The simulations call the real wrappers, sensor menu and PID movement code with fake GPIO/PWM/I²C and a deterministic clock; they cover normal operation, junction re-arming, turn completion and shutdown/error paths. The two inline Python blocks in the workflow can also be run from the repository root for local verification; they add no runtime dependency or separate test framework. `sensor_tests.py` remains a **hardware bench utility**, not a desktop test suite. Desktop simulations/static checks cannot replace testing the uploaded files on the actual PicoBot. Connection continuity, interface polarity, tracker height, switch response and range accuracy remain **unverified on hardware**. Autonomous route/task sequencing and validated PID distance feedback are still future work.
+[GitHub Actions](../.github/workflows/ci.yml) checks source syntax and the copied driver's integrity, then runs standard-library smoke simulations on Python 3.11 and 3.13. The simulations exercise the two-sensor line-following loop, hardware wrappers and sensor tests with fake GPIO/PWM/I²C and a deterministic clock. The two inline Python blocks in the workflow can also be run from the repository root for local verification; they add no runtime dependency or separate test framework. `sensor_tests.py` remains a **hardware bench utility**, not a desktop test suite. Desktop simulations/static checks cannot replace testing the uploaded files on the actual PicoBot. Connection continuity, interface polarity, tracker height, switch response and range accuracy remain **unverified on hardware**. Autonomous route/task sequencing and validated PID distance feedback are still future work.
 
 ## Uploading to the robot
 
