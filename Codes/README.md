@@ -8,6 +8,7 @@ The PicoBot runs MicroPython. Upload `main.py`, `motor.py` and `pid.py` together
 | --- | --- |
 | [def.py](def.py) | Central GPIO assignments and the distance sensor's I²C settings. Contains constants only; does not initialise hardware. |
 | [functions.py](functions.py) | Hardware wrappers for motors, servos, line trackers, the distance sensor and collision switches, plus two-motor movement helpers. Higher-level code uses these interfaces instead of handling GPIO, PWM and I²C directly. |
+| [motor.py](motor.py) | Motor class used by the main program and the three two-wheel movement helpers. |
 | [pid.py](pid.py) | Two-sensor line-following loop used by the current main program. |
 | [main.py](main.py) | Initialises the two motors and tracker inputs and starts line following. |
 | [sensor_tests.py](sensor_tests.py) | Selected-device initialisation, digital/raw range sampling, I²C scan, bounded-memory summaries and error/interrupt diagnostics. |
@@ -72,16 +73,18 @@ The timed helpers block using MicroPython's `utime.sleep`; they are not asynchro
 
 ```python
 from utime import sleep
-from functions import Motor, rotate, timer_rotate, timer_forward
+from motor import Motor, rotate, timer_rotate, timer_forward
+from main import MOTOR3_DIR, MOTOR3_PWM, MOTOR4_DIR, MOTOR4_PWM
 
-pins = __import__("def")
-left_motor = Motor(dirPin=pins.MOTOR3_DIR, PWMPin=pins.MOTOR3_PWM)
-right_motor = Motor(dirPin=pins.MOTOR4_DIR, PWMPin=pins.MOTOR4_PWM)
+left_motor = Motor(dirPin=MOTOR3_DIR, PWMPin=MOTOR3_PWM)
+right_motor = Motor(dirPin=MOTOR4_DIR, PWMPin=MOTOR4_PWM)
 
 timer_forward(left_motor, right_motor, duration=2, speed=50)
 sleep(0.5)
 timer_rotate(left_motor, right_motor, duration=1, speed=30, direction="right")
 ```
+
+To inspect the current command in the REPL, read `left_motor.mDir.value()` (0 forward, 1 reverse) and `left_motor.pwm.duty_u16()` (0–65535, zero after a timed stop). The right motor exposes the same readings.
 
 The left/right motor assignment and settling pause above are examples; increase the pause if the wheels need longer to slow. The helpers assume `Forward()` moves each wheel toward the front of the robot. Verify both wheels' physical direction and the left/right motor assignment before running these examples; the electrical direction names alone do not establish the robot's motion. Use `try/finally` to call `off()` on both motors when using the continuous `rotate` helper.
 
@@ -159,7 +162,7 @@ test_func("outer_left", samples=None)  # Continuous sampling until Ctrl+C.
 Use Thonny with the Pico's MicroPython interpreter, not desktop Python.
 
 - Copy the Python files from this folder to the Pico's filesystem root, preserving the `libs/VL53L0X/VL53L0X.py` path. Do not place them inside an extra `Codes/` directory on the Pico.
-- The sensor bench requires `/main.py`, `/sensor_tests.py`, `/functions.py`, `/def.py` and `/libs/VL53L0X/VL53L0X.py`. `main.py` alone is not enough. `/pid.py` is optional for these sensor tests and is not imported by the menu.
+- The sensor bench requires `/main.py`, `/sensor_tests.py`, `/functions.py`, `/motor.py`, `/def.py` and `/libs/VL53L0X/VL53L0X.py`. `main.py` alone is not enough. `/pid.py` is optional for these sensor tests and is not imported by the menu.
 - Saving the entry point as `/main.py` makes it run on startup, but it only displays the wiring/menu and waits for input. If it exits after a sensor error, fix wiring with power off and rerun it; it does not retry automatically.
 - `README.md` does not need to be uploaded, and `SampleCodes/` is reference material rather than a runtime dependency.
 - Verify sensor polarity and readings before adding movement. Any future movement sequence must also verify wheel direction/servo travel, initialise sensors before starting motors, and shut motors down with `off()` in `finally` on completion, interruption or error.
