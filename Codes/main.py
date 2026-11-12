@@ -1,7 +1,6 @@
 from Codes.state import lineTest
 from machine import Pin, PWM
 from motor import Motor
-from pid import follow_line
 from time import sleep
 
 LT1 = 18
@@ -44,6 +43,10 @@ def main():
     # Side sensor
     edgeLeft = Pin(13, Pin.IN, Pin.PULL_UP)
     edgeRight = Pin(12, Pin.IN, Pin.PULL_UP)
+
+    print("HELLO WORLD")
+
+    sleep(5)
 
     lineTest(motor1, motor2, midLeft, midRight, edgeLeft, edgeRight)
 

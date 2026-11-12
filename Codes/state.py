@@ -1,6 +1,7 @@
 from machine import Pin, PWM
 from motor import Motor
-from pid import follow_line, follow_line_reverse
+from pid import follow_line
+from pid import follow_line_reverse
 import time
 
 NORTH = 0
