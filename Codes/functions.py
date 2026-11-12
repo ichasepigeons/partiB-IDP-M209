@@ -1,35 +1,6 @@
 from machine import I2C, Pin, PWM
 from motor import rotate, timer_forward, timer_rotate
 
-pins = __import__("def")
-
-
-class Motor:
-    def __init__(self, dirPin, PWMPin):
-        self.mDir = Pin(dirPin, Pin.OUT, value=0)
-        self.pwm = PWM(Pin(PWMPin))
-        self.pwm.duty_u16(0)
-        self.pwm.freq(1000)
-
-    def off(self):
-        self.pwm.duty_u16(0)
-
-    def Forward(self, speed=100):
-        self._drive(0, speed)
-
-    def Reverse(self, speed=30):
-        self._drive(1, speed)
-
-    def _drive(self, direction, speed):
-        if not 0 <= speed <= 100:
-            raise ValueError("Motor speed must be between 0 and 100")
-        duty = int(65535 * speed / 100)
-        if self.mDir.value() != direction:
-            self.off()
-            self.mDir.value(direction)
-        self.pwm.duty_u16(duty)
-
-
 class Servo:
     MIN_DUTY = 1638
     MID_DUTY = 4915
@@ -52,27 +23,6 @@ class Servo:
 
     def off(self):
         self.servo.duty_u16(0)
-
-
-class Tracker:
-    def __init__(self, pin, line_level=1, pull=None):
-        if line_level not in (0, 1):
-            raise ValueError("line_level must be 0 or 1")
-        self.pin = Pin(pin, Pin.IN, pull)
-        self.line_level = line_level
-
-    def get_line(self, diagnostics=False):
-        raw = self.pin.value()
-        on_line = raw == self.line_level
-        if diagnostics:
-            return {
-                "raw_level": raw,
-                "line_level": self.line_level,
-                "on_line": on_line,
-                "valid": raw in (0, 1),
-            }
-        return on_line
-
 
 class Gravity:
     def __init__(self, i2c=None, address=pins.GRAVITY_ADDRESS):
