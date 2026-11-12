@@ -25,15 +25,12 @@ class Servo:
         self.servo.duty_u16(0)
 
 class Gravity:
-    def __init__(self, i2c=None, address=pins.GRAVITY_ADDRESS):
+    def __init__(self, i2c=None, address=0x29):
         from libs.VL53L0X.VL53L0X import VL53L0X
 
         if i2c is None:
             i2c = I2C(
-                pins.GRAVITY_I2C_ID,
-                sda=Pin(pins.GRAVITY_SDA),
-                scl=Pin(pins.GRAVITY_SCL),
-                freq=pins.GRAVITY_I2C_FREQ,
+                0, sda=Pin(8), scl=Pin(9), freq=100000,
             )
         self.sensor = VL53L0X(i2c, address=address)
 
