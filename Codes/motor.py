@@ -29,46 +29,23 @@ def _stop_motors(left_motor, right_motor):
 
 
 def rotate(left_motor, right_motor, speed=30, direction="left"):
-    if not 0 <= speed <= 100:
-        raise ValueError("Motor speed must be between 0 and 100")
-    if direction not in ("left", "right"):
-        raise ValueError("Direction must be 'left' or 'right'")
-    try:
-        if direction == "left":
-            left_motor.Reverse(speed)
-            right_motor.Forward(speed)
-        else:
-            left_motor.Forward(speed)
-            right_motor.Reverse(speed)
-    except BaseException:
-        _stop_motors(left_motor, right_motor)
-        raise
-
+    if direction == "left":
+        left_motor.Reverse(speed)
+        right_motor.Forward(speed)
+    else:
+        left_motor.Forward(speed)
+        right_motor.Reverse(speed)
 
 def timer_rotate(left_motor, right_motor, duration, speed=30, direction="left"):
-    if not 0 <= duration < float("inf"):
-        raise ValueError("Duration must be a finite, non-negative number of seconds")
-    if not 0 <= speed <= 100:
-        raise ValueError("Motor speed must be between 0 and 100")
-    if direction not in ("left", "right"):
-        raise ValueError("Direction must be 'left' or 'right'")
-    try:
-        if duration > 0:
-            rotate(left_motor, right_motor, speed, direction)
-            sleep(duration)
-    finally:
-        _stop_motors(left_motor, right_motor)
+    if duration > 0:
+        rotate(left_motor, right_motor, speed, direction)
+        sleep(duration)
+    _stop_motors(left_motor, right_motor)
 
 
 def timer_forward(left_motor, right_motor, duration, speed=100):
-    if not 0 <= duration < float("inf"):
-        raise ValueError("Duration must be a finite, non-negative number of seconds")
-    if not 0 <= speed <= 100:
-        raise ValueError("Motor speed must be between 0 and 100")
-    try:
-        if duration > 0:
-            left_motor.Forward(speed)
-            right_motor.Forward(speed)
-            sleep(duration)
-    finally:
-        _stop_motors(left_motor, right_motor)
+    if duration > 0:
+        left_motor.Forward(speed)
+        right_motor.Forward(speed)
+        sleep(duration)
+    _stop_motors(left_motor, right_motor)
