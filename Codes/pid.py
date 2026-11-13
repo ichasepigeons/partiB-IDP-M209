@@ -1,4 +1,12 @@
+from machine import Pin
+from motor import Motor
 from utime import ticks_ms, ticks_diff
+
+
+K_P = 5.0
+K_D = 0.0
+K_I = 1.0
+CRUISE_SPEED = 50
 
 
 def follow_line(motor1, motor2, input1, input2, counter_steer=5,
@@ -75,3 +83,36 @@ def follow_line(motor1, motor2, input1, input2, counter_steer=5,
             motor2.off()
         if debug:
             print({"state": "stop", "reason": "line-following loop exited"})
+
+
+class PID:
+    def __init__(self, motor_left: Motor, motor_right: Motor, pin1: Pin, pin2: Pin):
+        self.motor_left = motor_left
+        self.motor_right = motor_right
+        self.tracker_left = pin1
+        self.tracker_right = pin2
+        self.k_p = K_P
+        self.k_d = K_D
+        self.k_i = K_I
+
+        self.accum_err = 0
+        self.off_timer = 0
+
+    def step_pid(self):
+        reading_left = self.tracker_left.value()
+        reading_right = self.tracker_right.value()
+        err = reading_left - reading_right
+
+        self.accum_err += err
+        if reading_right and reading_left:
+            self.accum_err = 0
+
+        u = self.k_i * self.accum_err + self.k_p * err
+        speed1 = int(CRUISE_SPEED - u)
+        speed2 = int(CRUISE_SPEED + u)
+        self.motor_left.Forward(speed=speed1)
+        self.motor_right.Forward(speed=speed2)
+
+    def step_turn(self, direction: bool):
+        reading_left = self.tracker_left.value()
+        reading_right = self.tracker_right.value()
