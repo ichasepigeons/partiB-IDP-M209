@@ -1,7 +1,9 @@
+from Codes.pid import follow_line
 from Codes.state import lineTest
 from machine import Pin, PWM
 from motor import Motor
 from time import sleep
+from state import rotate_left, rotate_right
 
 LT1 = 18
 LT2 = 19
@@ -49,6 +51,9 @@ def main():
     sleep(5)
 
     lineTest(motor1, motor2, midLeft, midRight, edgeLeft, edgeRight)
+
+    motor1.off()
+    motor2.off()
 
 
 if __name__ == "__main__":
