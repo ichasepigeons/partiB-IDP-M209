@@ -1,41 +1,31 @@
-## Robot code (`Codes/`)
+# Robot code (`Codes/`)
 
-Robot code lives in `Codes/`. `functions.py` provides the five hardware wrappers below and the two-motor helpers `rotate`, `timer_rotate` and `timer_forward` for MicroPython on the PicoBot. See [Codes/README.md](Codes/README.md#movement-helpers) for their arguments and examples. Importing it does not initialise hardware or run any test loops. Motor and servo objects start with PWM disabled until a movement method is called.
+Documentation checked on 2026-11-15 against `53358c3`. This is a source review, not a Pico or robot acceptance result.
 
-GPIO assignments are centralised in [`Codes/def.py`](Codes/def.py); see the [pin-definition guide](Codes/README.md#pin-definitions-in-defpy). Values are GP numbers, not physical header-pin numbers. Since `def` is a Python keyword, load the file with `pins = __import__("def")`, then use its constants instead of literal GPIO numbers. Change the assignments there and restart the program after rewiring.
+## Current entry point
 
-`Codes/main.py` starts both motors at 50% after 0.5 seconds. It passes the motors and tracker inputs on GP19 and GP18 to `follow_line()` in `Codes/pid.py`. Upload `main.py`, `motor.py` and `pid.py` together.
+[Codes/main.py](../Codes/main.py) is now the self-contained controller: it defines its own `Motor` and `PID` classes, pin constants and state machine. Upload it as `main.py` to the Pico using MicroPython. It does not import `functions.py`, `motor.py` or `pid.py`; those separate modules remain in the repository for explicit reuse. See [the current controller guide](../Codes/README.md) for state transitions.
 
-| Device | Construction example | Interface |
-| --- | --- | --- |
-| Motor | `Motor(dirPin=pins.MOTOR3_DIR, PWMPin=pins.MOTOR3_PWM)` | `Forward(speed=100)`, `Reverse(speed=30)`, `off()`. Speed is a PWM percentage from 0 to 100; out-of-range values raise `ValueError`. |
-| Servo | `Servo(pins.SERVO1)` | `set_angle(angle)`, clamped to 0–270 degrees; `off()` disables the PWM signal. |
-| Tracker | `Tracker(pin=pins.LT1, line_level=1)` | `get_line()` returns `True` when the configured line level is detected. The default corresponds to white on the unmodified sensor output. |
-| Gravity VL53L0X | `Gravity()` | `get_distance()` takes a blocking single-shot reading and returns the driver's raw distance in millimetres. I²C errors and measurement timeouts propagate to the caller. |
-| Crasher | `Crasher(pin=pins.CRASHER1, active_level=0)` | `get_pressed()` returns `True` while the collision switch is pressed. The default assumes an active-low signal. |
+- `INIT` creates motors and tracker inputs, waits 0.5 seconds, then enters `NAV`.
+- `NAV` uses the two main trackers every 10 ms, with 50% cruise PWM, P and accumulated I correction. `K_D` is defined but unused.
+- Junction trackers select `TURN_LEFT` or `TURN_RIGHT`; both active defaults left. Turning is stepped without a sleep loop, uses 30% PWM and waits for black before accepting both-white as completion.
+- Ctrl+C requests `STOP`; the outer `finally` attempts to stop both motors on exit or error.
 
-Tracker and Crasher accept an optional `pull` such as `Pin.PULL_UP`. Configure `line_level` and `active_level` to match the signal **after** the interface/isolation circuit. Sensor assignments in `def.py` are placeholders, not the team's final wiring. Multiple sensors need separate input pins. Crasher returns the current contact state without debouncing or latching.
+The constants currently specify main trackers GP19/GP18, junction trackers GP20/GP21, and left/right drive motors DIR GP4/PWM GP5 and DIR GP7/PWM GP6. These are GPIO numbers, not physical header-pin numbers. The code assumes white reads `1` and black `0`; verify polarity and wheel direction against the actual wiring. PWM instructions do not prove physical speed or turn angle.
 
-Motor 3 uses DIR GP4 / PWM GP5; Motor 4 uses DIR GP7 / PWM GP6. Servo 1 uses GP15 and Servo 2 uses GP13. Motor direction names refer to the electrical direction: check each wheel's actual forward direction after assembly. Stop and allow the motor to slow before reversing; the wrapper does not implement a speed ramp. Use `try/finally` with `motor.off()` in movement code. Disabling servo PWM is not a mechanical brake.
+## Separate modules retained for reuse
 
-`Gravity` assumes the **VL53L0X laser distance sensor**, not another product in DFRobot's Gravity range. Its defaults come from `def.py`: I²C0 on SDA GP8 / SCL GP9 at 100 kHz, with device address `0x29`. Pass an existing bus as `Gravity(i2c=bus)` to share a bus or use different pins. It does not change the sensor's address. Initialise the sensor before starting any motors, and validate its readings on the real setup before using distance thresholds to control movement.
+| File | Current interface and boundary |
+| --- | --- |
+| [motor.py](../Codes/motor.py) | `Motor`, `rotate(left_motor, right_motor, speed=30, direction="left")`, `timer_rotate(..., duration, ...)`, `timer_forward(..., duration, speed=100)`. Duration is seconds; speed is PWM percent. The timed helpers stop after normal completion, but their stop calls are **not in `finally`**: interruption can skip them. Callers must provide their own cleanup. |
+| [pid.py](../Codes/pid.py) | Includes `follow_line(..., counter_steer=5, counter_steer_ms=100, black_level=0, debug=False)` and a separate `PID` class. The function's counter-steer and optional diagnostics are not called by the current `main.py`. Do not assume the 100 ms counter-steer is part of the current entry point. |
+| [functions.py](../Codes/functions.py) | Defines `Servo`, `Gravity`, `Crasher` and re-exports the three movement helpers. It no longer exports `Motor` or `Tracker`. Import `Motor` from `motor` when using the separate modules. |
+| [VL53L0X driver](../Codes/libs/VL53L0X/VL53L0X.py) | Used by `Gravity`; preserve the `libs/VL53L0X/` path when uploading that wrapper. The self-contained line-following entry does not use it. |
 
-Upload the **contents** of `Codes/` to the Pico's filesystem root, including `def.py` and keeping `libs/VL53L0X/VL53L0X.py` in place. The VL53L0X driver is copied unchanged from `SampleCodes/sw/libs/VL53L0X/VL53L0X.py`; Motor and Servo retain the sample APIs without the samples' automatic test loops. No files from `SampleCodes/` are needed on the Pico for these wrappers.
+`Servo.set_angle()` clamps commands to 0–270 degrees; `off()` disables PWM and is not a mechanical brake. `Gravity()` defaults to I²C0, SDA GP8/SCL GP9, 100 kHz and address `0x29`; `get_distance()` returns the driver's reading and propagates I²C/timeout errors. `Crasher(pin, active_level=0, pull=None)` exposes raw state and interpretation with `get_pressed(diagnostics=True)` while its default return remains a boolean. There is no current `Codes/def.py`; pin changes for the entry point belong in `main.py`, while wrapper defaults must be checked separately.
 
-```python
-from functions import Tracker, Gravity, Crasher, Motor, Servo
+## Verification and operation boundary
 
-pins = __import__("def")
+The former GitHub Actions software-check workflow was removed at the user's request on 2026-11-12 (`570b3fa`); there is no current software CI result to infer from a push. Earlier smoke-test passes apply to their dated revisions. The earlier interrupted timed-movement failure must not be treated as fixed by deleting CI.
 
-tracker = Tracker(pin=pins.LT1)
-gravity = Gravity()
-crasher = Crasher(pin=pins.CRASHER1)
-motor = Motor(dirPin=pins.MOTOR3_DIR, PWMPin=pins.MOTOR3_PWM)
-servo = Servo(pins.SERVO1)
-
-print(tracker.get_line())
-print(gravity.get_distance())
-print(crasher.get_pressed())
-```
-
-Use Thonny with the Pico's MicroPython interpreter, not desktop Python. Follow the course's 3.3 V sensor and interface/isolation requirements before connecting hardware; these wrappers do not replace electrical protection. [GitHub Actions](.github/workflows/ci.yml) checks source syntax, verifies the copied driver and runs hardware-free smoke simulations on Python 3.11 and 3.13. It uses the standard library without adding a test framework; `SampleCodes/sw/test_*.py` remain hardware demonstrations. Real hardware readings, direction, polarity and servo travel still need bench verification.
+This documentation update did not execute or modify robot code. Tracker polarity, junction geometry, actual movement, sensor readings, mechanical travel and the full AGV task still require bench validation. Use the course's electrical isolation and 3.3 V interface requirements; software wrappers do not replace electrical protection.

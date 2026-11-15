@@ -16,10 +16,10 @@ Make your changes locally, then:
 ```bash
 git add file1 file2 file3
 git commit -m "Commit title" -m "Commit description"
-git push origin [dev/main]
+git push origin main
 ```
 
-Software team please push to dev as default, only merge onto main once it's been reviewed and tested.
+The current project workflow is to synchronise, edit, check, commit and push directly on `main`, as requested on 12 November 2026; do not create a separate worktree, development branch or pull request by default. Preserve other contributors' local changes when synchronising.
 
 Mechanical and Electronics team push to main for sharing any KICAD and CAD files.
 
@@ -37,6 +37,10 @@ partib-idp-m209/
     └── ...
 └── ...
 ```
+
+## Current software
+
+[Codes/main.py](Codes/main.py) is the self-contained line-following controller. See [controller states](Codes/README.md) and [software modules and validation boundaries](docs/Codes.md). The former software CI workflow was removed on 12 November; source changes and earlier simulations do not establish Pico hardware acceptance.
 
 ## Documentations
 Recommended structure:
