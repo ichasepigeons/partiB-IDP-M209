@@ -12,7 +12,7 @@ WEST = 3
 def rotate_left(motorL, motorR, midL, midR, edgeL, edgeR, heading):
     # Move forward for 0.5 seconds to handle sensor offset
     time_start = time.ticks_ms()    
-    while time.ticks_diff(time.ticks_ms(), time_start) < 250:
+    while time.ticks_diff(time.ticks_ms(), time_start) < 50:
         motorL.Forward(speed=50)
         motorR.Forward(speed=50)
 
@@ -36,7 +36,7 @@ def rotate_left(motorL, motorR, midL, midR, edgeL, edgeR, heading):
 def rotate_right(motorL, motorR, midL, midR, edgeL, edgeR, heading):
     # Move forward for 0.5 seconds to handle sensor offset
     time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 250:
+    while time.ticks_diff(time.ticks_ms(), time_start) < 50:
         motorL.Forward(speed=50)
         motorR.Forward(speed=50)
 
@@ -84,7 +84,7 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR):
     print("Saw starting box border")
 
     time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 1000:
+    while time.ticks_diff(time.ticks_ms(), time_start) < 2000:
         follow_line(motorL, motorR, midL, midR)
 
     print("Cooldown ended")
@@ -127,7 +127,7 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR):
     # Simulated loading
 
     time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 750:
+    while time.ticks_diff(time.ticks_ms(), time_start) < 1000:
         follow_line_reverse(motorL, motorR, midL, midR)
     print("Finished reverse")
     turn_around(motorL, motorR, midL, midR, edgeL, edgeR, heading)
@@ -167,14 +167,25 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR):
 
     # 'Dropped off' load
 
+    '''
     time_start = time.ticks_ms()
     while time.ticks_diff(time.ticks_ms(), time_start) < 250:
         follow_line_reverse(motorL, motorR, midL, midR)
     while edgeL.value() == 0:
         follow_line_reverse(motorL, motorR, midL, midR)
+    '''
+    time_start = time.ticks_ms()
+    while time.ticks_diff(time.ticks_ms(), time_start) < 250:
+        motorL.Reverse(speed=50)
+        motorR.Reverse(speed=50)
+    while edgeL.value() == 0:
+        motorL.Reverse(speed=50)
+        motorR.Reverse(speed=50)
+
     print("Reached junction")
     rotate_left(motorL, motorR, midL, midR, edgeL, edgeR, heading)
     print("Finished turn left")
+
     # Left the bay in reverse
     
     time_start = time.ticks_ms()
@@ -195,5 +206,6 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR):
     time_start = time.ticks_ms()
     while time.ticks_diff(time.ticks_ms(), time_start) < 1000:
         follow_line(motorL, motorR, midL, midR)
-
+    while edgeR.value() == 0:
+        follow_line(motorL, motorR, midL, midR)
     # Back to start pos

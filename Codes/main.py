@@ -39,12 +39,12 @@ def main():
     motor2 = Motor(dirPin=MOTOR4_DIR, PWMPin=MOTOR4_PWM)
 
     # Tracking sensor
-    midLeft = Pin(19, Pin.IN, Pin.PULL_UP) # Think carefully whether you need pull up or pull down
-    midRight = Pin(18, Pin.IN, Pin.PULL_UP)
+    midLeft = Pin(12, Pin.IN, Pin.PULL_UP) # Think carefully whether you need pull up or pull down
+    midRight = Pin(13, Pin.IN, Pin.PULL_UP)
 
     # Side sensor
-    edgeLeft = Pin(13, Pin.IN, Pin.PULL_UP)
-    edgeRight = Pin(12, Pin.IN, Pin.PULL_UP)
+    edgeLeft = Pin(18, Pin.IN, Pin.PULL_UP)
+    edgeRight = Pin(19, Pin.IN, Pin.PULL_UP)
 
     print("HELLO WORLD")
 

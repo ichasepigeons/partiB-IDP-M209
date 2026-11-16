@@ -1,5 +1,5 @@
 def follow_line(motor1, motor2, input1, input2):
-    k_p = 15.0
+    k_p = 30.0
 
     # Poll the value
     left_sensor = input1.value()
@@ -8,8 +8,8 @@ def follow_line(motor1, motor2, input1, input2):
 
     u = k_p * err
 
-    motor1.Forward(speed=int(50 - u))
-    motor2.Forward(speed=int(50 + u))
+    motor1.Forward(speed=int(100 - u))
+    motor2.Forward(speed=int(100 + u))
 
     #print(f"{left_sensor}, {right_sensor}, {u}, {int(50 - u)}, {int(50 + u)}")
 
