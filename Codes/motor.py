@@ -11,6 +11,7 @@ class Motor:
         
     def off(self):
         self.pwm.duty_u16(0)
+        print("Motor off")
         
     def Forward(self, speed=50):
         self.mDir.value(0)                     # forward = 0 reverse = 1 motor

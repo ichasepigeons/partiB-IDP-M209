@@ -40,7 +40,7 @@ partib-idp-m209/
 
 ## Current software
 
-[Codes/main.py](Codes/main.py) is the self-contained line-following controller. See [controller states](Codes/README.md) and [software modules and validation boundaries](docs/Codes.md). The former software CI workflow was removed on 12 November; source changes and earlier simulations do not establish Pico hardware acceptance.
+[Codes/main.py](Codes/main.py) runs the `state-machine` branch's line-test route for the new chassis, using `motor.py`, `pid.py` and `state.py`. Upload all four files together. See [the controller guide and wiring](Codes/README.md) and [software modules and validation boundaries](docs/Codes.md). The former software CI workflow was removed on 12 November; source changes and desktop simulations do not establish Pico hardware acceptance.
 
 ## Documentations
 Recommended structure:
