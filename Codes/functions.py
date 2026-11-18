@@ -13,16 +13,32 @@ class Servo:
         self.servo.duty_u16(0)
         self.servo.freq(50)
 
-    def set_angle(self, angle):
+    def set_angle(self, angle, diagnostics=False):
+        requested_angle = angle
         if angle < 0:
             angle = 0
         if angle > 270:
             angle = 270
         duty = int(self.MIN_DUTY + (angle / 270) * (self.MAX_DUTY - self.MIN_DUTY))
         self.servo.duty_u16(duty)
+        if diagnostics:
+            return {
+                "requested_angle_deg": requested_angle,
+                "commanded_angle_deg": angle,
+                "duty_u16": duty,
+            }
 
     def off(self):
         self.servo.duty_u16(0)
+
+
+def set_grabber_lift_angle(lift_servo, angle, diagnostics=False):
+    return lift_servo.set_angle(angle, diagnostics=diagnostics)
+
+
+def set_grabber_opening_angle(opening_servo, angle, diagnostics=False):
+    return opening_servo.set_angle(angle, diagnostics=diagnostics)
+
 
 class Gravity:
     def __init__(self, i2c=None, address=0x29):

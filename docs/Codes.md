@@ -1,6 +1,6 @@
 # Robot code (`Codes/`)
 
-Documentation updated on 2026-11-17 for the `state-machine` integration. Source review and desktop simulations are not Pico or robot acceptance results.
+Documentation updated on 2026-11-18 for the `state-machine` integration and grabber servo helpers. Source review and desktop simulations are not Pico or robot acceptance results.
 
 ## Current entry point
 
@@ -21,10 +21,10 @@ These are GPIO numbers, not physical header-pin numbers. The route assumes white
 | [pid.py](../Codes/pid.py) | `follow_line(motor1, motor2, input1, input2, debug=False)` and `follow_line_reverse(...)` each sample the tracker pair once and return after one proportional steering update. Forward base/gain are 100/30, reverse 50/15; commands are clamped to 0–100%. `debug=True` reports raw readings, validity, error, correction and requested/clamped PWM. The old looping counter-steer function and separate `PID` class are no longer part of this module. |
 | [state.py](../Codes/state.py) | `lineTest(...)`, `rotate_left(...)`, `rotate_right(...)` and `turn_around(...)` implement the route. Callers outside `main()` need their own motor cleanup. Progress messages are unconditional. |
 | [state2.py](../Codes/state2.py) | Unfinished mission/motion-state prototype, not imported by the current entry point. It is not a supported replacement for `state.lineTest()`. |
-| [functions.py](../Codes/functions.py) | Defines `Servo`, `Gravity`, `Crasher` and re-exports the three movement helpers. It does not export `Motor` or `Tracker`; import `Motor` from `motor`. |
+| [functions.py](../Codes/functions.py) | Defines `Servo`, `Gravity`, `Crasher`, `set_grabber_lift_angle(lift_servo, angle, diagnostics=False)` and `set_grabber_opening_angle(opening_servo, angle, diagnostics=False)`, and re-exports the three movement helpers. It does not export `Motor` or `Tracker`; import `Motor` from `motor`. |
 | [VL53L0X driver](../Codes/libs/VL53L0X/VL53L0X.py) | Used by `Gravity`; preserve the `libs/VL53L0X/` path when uploading that wrapper. The current line-test entry point does not use it. |
 
-`Servo.set_angle()` clamps commands to 0–270 degrees; `off()` disables PWM and is not a mechanical brake. `Gravity()` defaults to I²C0, SDA GP8/SCL GP9, 100 kHz and address `0x29`; `get_distance()` returns the driver's reading and propagates I²C/timeout errors. `Crasher(pin, active_level=0, pull=None)` exposes raw state and interpretation with `get_pressed(diagnostics=True)` while its default return remains a boolean. Pin changes for the entry point belong in `main.py`; wrapper defaults must be checked separately.
+`Servo.set_angle()` clamps commands to 0–270 degrees; the two grabber helpers pass their servo and angle to this method. Pass `diagnostics=True` to either helper or directly to `set_angle()` to return the requested angle, clamped angle command and 16-bit PWM duty; the default return remains `None`. These values are commands, not measured mechanical angles. `off()` disables PWM and is not a mechanical brake. `Gravity()` defaults to I²C0, SDA GP8/SCL GP9, 100 kHz and address `0x29`; `get_distance()` returns the driver's reading and propagates I²C/timeout errors. `Crasher(pin, active_level=0, pull=None)` exposes raw state and interpretation with `get_pressed(diagnostics=True)` while its default return remains a boolean. Pin changes for the entry point belong in `main.py`; wrapper defaults must be checked separately.
 
 ## Verification and operation boundary
 
