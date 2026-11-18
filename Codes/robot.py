@@ -113,3 +113,43 @@ class Robot:
             self.motorR.Reverse(speed=50)
 
         self.heading = (self.heading + 2) % 4
+
+    def follow_line_for(self, duration_ms):
+        time_start = time.ticks_ms()
+        while time.ticks_diff(time.ticks_ms(), time_start) < duration_ms:
+            self.follow_line()
+
+    def follow_line_until_junction(self, side, stop_motor=False, skip=()):
+        junctions = tuple(skip) + (side,)
+        for index, junction_side in enumerate(junctions):
+            if junction_side == "left":
+                sensor = self.edgeL
+            elif junction_side == "right":
+                sensor = self.edgeR
+
+            consecutive = 0
+            while consecutive < 3:
+                if junction_side == "both":
+                    detected = self.edgeL.value() == 1 and self.edgeR.value() == 1
+                else:
+                    detected = sensor.value() == 1
+
+                if detected:
+                    consecutive += 1
+                else:
+                    consecutive = 0
+
+                if consecutive < 3:
+                    self.follow_line()
+
+            if index < len(junctions) - 1:
+                if junction_side == "both":
+                    while self.edgeL.value() == 1 or self.edgeR.value() == 1:
+                        self.follow_line()
+                else:
+                    while sensor.value() == 1:
+                        self.follow_line()
+
+        if stop_motor:
+            self.motorL.off()
+            self.motorR.off()
