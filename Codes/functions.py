@@ -31,14 +31,11 @@ class Servo:
     def off(self):
         self.servo.duty_u16(0)
 
-
 def set_grabber_lift_angle(lift_servo, angle, diagnostics=False):
     return lift_servo.set_angle(angle, diagnostics=diagnostics)
 
-
 def set_grabber_opening_angle(opening_servo, angle, diagnostics=False):
     return opening_servo.set_angle(angle, diagnostics=diagnostics)
-
 
 class Gravity:
     def __init__(self, i2c=None, address=0x29):
