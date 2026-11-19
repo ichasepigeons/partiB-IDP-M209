@@ -1,122 +1,47 @@
-from machine import Pin, PWM
-from motor import Motor
-from pid import follow_line
-from pid import follow_line_reverse
 import time
+from robot import Robot, NORTH, EAST, SOUTH, WEST
 
-NORTH = 0
-EAST = 1
-SOUTH = 2
-WEST = 3
 
 def rotate_left(motorL, motorR, midL, midR, edgeL, edgeR, heading):
-    # Move forward for 0.05 seconds to handle sensor offset
-    time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 50:
-        motorL.Forward(speed=50)
-        motorR.Forward(speed=50)
+    Robot(motorL, motorR, midL, midR, edgeL, edgeR, heading=heading).rotate_left()
 
-    # Perform the rotation until midR detects line
-    while midL.value() or midR.value():
-        motorL.Reverse(speed=50)
-        motorR.Forward(speed=50)
-    while midR.value() == 0:
-        motorL.Reverse(speed=50)
-        motorR.Forward(speed=50)
-
-    time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 100:
-        motorL.Reverse(speed=50)
-        motorR.Forward(speed=50)
-
-    while edgeL.value() == 1:
-        follow_line(motorL, motorR, midL, midR)
-    heading = (heading - 1) % 4
 
 def rotate_right(motorL, motorR, midL, midR, edgeL, edgeR, heading):
-    # Move forward for 0.05 seconds to handle sensor offset
-    time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 50:
-        motorL.Forward(speed=50)
-        motorR.Forward(speed=50)
+    Robot(motorL, motorR, midL, midR, edgeL, edgeR, heading=heading).rotate_right()
 
-    while midL.value() or midR.value():
-        motorL.Forward(speed=50)
-        motorR.Reverse(speed=50)
-    while midL.value() == 0:
-        motorL.Forward(speed=50)
-        motorR.Reverse(speed=50)
-
-    time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 100:
-        motorL.Forward(speed=50)
-        motorR.Reverse(speed=50)
-
-
-    while edgeR.value() == 1:
-        follow_line(motorL, motorR, midL, midR)
-    heading = (heading + 1) % 4
 
 def turn_around(motorL, motorR, midL, midR, edgeL, edgeR, heading):
+    Robot(motorL, motorR, midL, midR, edgeL, edgeR, heading=heading).turn_around()
 
-    while edgeR.value() == 0:
-        motorL.Forward(speed=50)
-        motorR.Reverse(speed=50)
-    while midL.value() == 0:
-        motorL.Forward(speed=50)
-        motorR.Reverse(speed=50)
 
-    time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 200:
-        motorL.Forward(speed=50)
-        motorR.Reverse(speed=50)
-
-    heading = (heading + 2) % 4
-
-def lineTest(motorL, motorR, midL, midR, edgeL, edgeR):
+def lineTest(motorL, motorR, midL, midR, edgeL, edgeR, debug=False):
     print("Starting lineTest")
+    robot = Robot(motorL, motorR, midL, midR, edgeL, edgeR, debug=debug)
 
-    heading = EAST
-
-    while edgeL.value() == 0:
-        follow_line(motorL, motorR, midL, midR)
-
+    robot.follow_line_until_edge("left")
     print("Saw starting box border")
-
-    time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 2000:
-        follow_line(motorL, motorR, midL, midR)
-
+    robot.follow_line_for(2000)
     print("Cooldown ended")
 
     # Now we leave starting box
-
-    while edgeL.value() == 0:
-        follow_line(motorL, motorR, midL, midR)
-
+    robot.follow_line_until_edge("left")
     print("Saw first junction")
-    rotate_left(motorL, motorR, midL, midR, edgeL, edgeR, heading)
+    robot.rotate_left()
     print("Finished turn")
-    # We completed the rotation
 
     for i in range(2):
-        while edgeL.value() == 0:
-            follow_line(motorL, motorR, midL, midR)
+        robot.follow_line_until_edge("left")
         print(f"Saw loading bay {i+1}")
-        time_start = time.ticks_ms()
-        while time.ticks_diff(time.ticks_ms(), time_start) < 1000:
-            follow_line(motorL, motorR, midL, midR)
+        robot.follow_line_for(1000)
 
     # Gone past the two loading bays
-
-    while edgeL.value() == 0:
-        follow_line(motorL, motorR, midL, midR)
+    robot.follow_line_until_edge("left")
     print("Turning towards rack")
-    rotate_left(motorL, motorR, midL, midR, edgeL, edgeR, heading)
+    robot.rotate_left()
     print("Finished turn")
 
     while midL.value() == 1 or midR.value() == 1:
-        follow_line(motorL, motorR, midL, midR)
+        robot.follow_line()
     print("Saw rack")
     motorL.off()
     motorR.off()
@@ -125,40 +50,28 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR):
     print("Awake now, starting reverse")
 
     # Simulated loading
-
-    time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 1000:
-        follow_line_reverse(motorL, motorR, midL, midR)
+    robot.follow_line_for(1000, reverse=True)
     print("Finished reverse")
-    turn_around(motorL, motorR, midL, midR, edgeL, edgeR, heading)
+    robot.turn_around()
     print("Finished turning around")
-    while edgeR.value() == 0:
-        follow_line(motorL, motorR, midL, midR)
+    robot.follow_line_until_edge("right")
     print("Reached junction")
-    rotate_right(motorL, motorR, midL, midR, edgeL, edgeR, heading)
+    robot.rotate_right()
     print("Finished turn right")
 
     # Left the rack in reverse
-
-    while edgeR.value() == 0:
-        follow_line(motorL, motorR, midL, midR)
+    robot.follow_line_until_edge("right")
     print("Saw bay 1")
-    time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 1000:
-        follow_line(motorL, motorR, midL, midR)
-    while edgeR.value() == 0:
-        follow_line(motorL, motorR, midL, midR)
+    robot.follow_line_for(1000)
+    robot.follow_line_until_edge("right")
     print("Saw bay 2, turning right")
-    # Skipped first bay
 
-    rotate_right(motorL, motorR, midL, midR, edgeL, edgeR, heading)
+    robot.rotate_right()
     print("Finished turn right, starting cooldown")
-    time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 800:
-        follow_line(motorL, motorR, midL, midR)
+    robot.follow_line_for(800)
     print("Cooldown ended, continuing forward")
     while edgeR.value() == 0 and edgeL.value() == 0:
-        follow_line(motorL, motorR, midL, midR)
+        robot.follow_line()
     print("Reached bay, dropping off package")
     motorL.off()
     motorR.off()
@@ -166,14 +79,6 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR):
     time.sleep(2)
 
     # 'Dropped off' load
-
-    '''
-    time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 250:
-        follow_line_reverse(motorL, motorR, midL, midR)
-    while edgeL.value() == 0:
-        follow_line_reverse(motorL, motorR, midL, midR)
-    '''
     time_start = time.ticks_ms()
     while time.ticks_diff(time.ticks_ms(), time_start) < 250:
         motorL.Reverse(speed=50)
@@ -183,29 +88,19 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR):
         motorR.Reverse(speed=50)
 
     print("Reached junction")
-    rotate_left(motorL, motorR, midL, midR, edgeL, edgeR, heading)
+    robot.rotate_left()
     print("Finished turn left")
 
     # Left the bay in reverse
-
-    time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 1500:
-        follow_line(motorL, motorR, midL, midR)
-    while edgeR.value() == 0:
-        follow_line(motorL, motorR, midL, midR)
+    robot.follow_line_for(1500)
+    robot.follow_line_until_edge("right")
 
     # Reached L turn again
-
-    rotate_right(motorL, motorR, midL, midR, edgeL, edgeR, heading)
-    time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 2000:
-        follow_line(motorL, motorR, midL, midR)
+    robot.rotate_right()
+    robot.follow_line_for(2000)
 
     while edgeL.value() == 0 or edgeR.value() == 0:
-        follow_line(motorL, motorR, midL, midR)
-    time_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), time_start) < 1000:
-        follow_line(motorL, motorR, midL, midR)
-    while edgeR.value() == 0:
-        follow_line(motorL, motorR, midL, midR)
+        robot.follow_line()
+    robot.follow_line_for(1000)
+    robot.follow_line_until_edge("right")
     # Back to start pos

@@ -1,6 +1,6 @@
 # Line-test controller
 
-`main.py` runs the route in `state.lineTest()` from the `state-machine` branch. Upload `main.py`, `motor.py`, `pid.py` and `state.py` together to the Pico's filesystem root. The entry point is no longer self-contained. `state2.py` is an unfinished prototype and is not imported by this controller.
+`main.py` runs the route in `state.lineTest()`. Upload `main.py`, `motor.py`, `robot.py` and `state.py` together to the Pico's filesystem root.
 
 ## New-chassis wiring
 
@@ -17,14 +17,14 @@ These are GPIO numbers, not physical header-pin numbers. The route assumes white
 
 After creating the motors and four pull-up tracker inputs, `main()` waits five seconds before calling `lineTest()`. The route leaves the starting box, passes the two loading bays, approaches the rack, simulates loading, reverses and turns back, simulates a drop-off, then returns towards the start.
 
-`state.py` performs blocking sensor and timing loops. `pid.follow_line()` and `pid.follow_line_reverse()` each perform **one** sensor read and steering update, then return so that the route can check its next condition. Forward steering uses a 100% base command and proportional gain 30; reverse uses 50% and gain 15. Both wheel commands are clamped to 0–100% before reaching PWM. This replaces the earlier continuous counter-steer helper and the standalone `INIT` / `NAV` / turn-state controller; their interfaces and tuning do not apply to this entry point.
+`state.py` keeps the route sequence; `Robot` handles the repeated moves. `Robot.follow_line()` and `Robot.follow_line_reverse()` each read both middle trackers once and update steering. Forward steering uses a 100% base command and proportional gain 30; reverse uses 50% and gain 15. Both wheel commands are clamped to 0–100% before reaching PWM. The route's single-side waits end on the first detected edge, not the three consecutive detections used by `follow_line_until_junction()`.
 
 Both turn helpers advance for 50 ms before rotating. Their completion depends on the trackers; the route has no sensor-wait timeout. Ctrl+C or another exception propagates out of the route, and `main()` attempts to stop both motors in `finally`, including when startup fails partway through. Direct calls to `state.py` helpers must provide their own cleanup.
 
 ## Diagnostics and validation
 
-- Call `main.main(debug=True)` from the REPL to print startup GPIOs and the final exit reason. Importing `main` does not start the route.
-- For an individual steering update, pass `debug=True` to `pid.follow_line(...)` or `pid.follow_line_reverse(...)` to print the sampled raw tracker values, validity, error, proportional correction, requested PWM and clamped PWM commands. This is on-demand output; avoid enabling it on every high-frequency route iteration.
+- Call `main.main(debug=True)` from the REPL to print startup GPIOs, completed turn and edge-wait readings, elapsed times for timed segments, and the final exit reason. Importing `main` does not start the route.
+- For an individual steering update, pass `debug=True` to `Robot.follow_line()` or `Robot.follow_line_reverse()` to print the sampled raw tracker values, validity, error, proportional correction, requested PWM and clamped PWM commands. The route does not print these per-step diagnostics.
 - The route's existing progress messages and `Motor.off()` messages remain unconditional.
 
 Desktop simulations can check imports, steering commands, route control flow and cleanup. They do not establish actual speed, turn angle or successful navigation. Tracker polarity, PWM tuning, timing, loading/drop-off geometry and the full route remain **unverified on hardware** for this merged version. There is no current automated test runner or software CI workflow; `SampleCodes/sw/test_*.py` are hardware bench scripts.

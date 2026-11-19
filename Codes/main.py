@@ -45,7 +45,7 @@ def main(debug=False):
             })
         sleep(5)
         stop_reason = "line test interrupted"
-        lineTest(motor1, motor2, mid_left, mid_right, edge_left, edge_right)
+        lineTest(motor1, motor2, mid_left, mid_right, edge_left, edge_right, debug=debug)
         stop_reason = "line test completed"
     finally:
         try:

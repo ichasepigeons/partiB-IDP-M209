@@ -1,14 +1,14 @@
 # Robot code (`Codes/`)
 
-Documentation updated on 2026-11-18 for the `state-machine` integration and grabber servo helpers. Source review and desktop simulations are not Pico or robot acceptance results.
+Source review and desktop simulations are not Pico or robot acceptance results.
 
 ## Current entry point
 
-[Codes/main.py](../Codes/main.py) imports `Motor` from `motor.py` and the line-test route from `state.py`, which uses the single-step steering functions in `pid.py`. Upload these four files together to the Pico's filesystem root using MicroPython; uploading `main.py` alone is no longer sufficient. See [the controller guide](../Codes/README.md) for wiring, route behavior and diagnostics.
+Upload `main.py`, `motor.py`, `robot.py` and `state.py` together to the Pico's filesystem root using MicroPython. [Codes/main.py](../Codes/main.py) creates the motors and tracker inputs; `state.lineTest()` runs the route with `Robot`. See [the controller guide](../Codes/README.md) for wiring, route behavior and diagnostics.
 
 - Startup creates both motors and four tracker inputs, then waits five seconds before running the route.
 - The new-chassis tracker mapping is GP12/GP13 for the main pair and GP18/GP19 for the junction pair. Drive motors remain DIR GP4/PWM GP5 and DIR GP7/PWM GP6.
-- `state.lineTest()` uses blocking sensor/timing loops to travel from the starting box via the rack and loading bays, simulate loading/drop-off and return towards the start. It has no sensor-wait timeout.
+- `state.lineTest()` uses `Robot` actions to travel from the starting box via the rack and loading bays, simulate loading/drop-off and return towards the start. Sensor waits are blocking and have no timeout.
 - `main()` attempts to stop both motors in `finally` on completion, Ctrl+C or another error, including partial startup. Errors are not swallowed.
 
 These are GPIO numbers, not physical header-pin numbers. The route assumes white reads `1` and black `0`; verify polarity and wheel direction against the actual wiring. PWM commands are not measured speed or turn angle. The unused `SERVO2 = 13` placeholder conflicts with the main right tracker and must be remapped before that servo is connected.
@@ -18,9 +18,8 @@ These are GPIO numbers, not physical header-pin numbers. The route assumes white
 | File | Current interface and boundary |
 | --- | --- |
 | [motor.py](../Codes/motor.py) | `Motor`, `rotate(left_motor, right_motor, speed=30, direction="left")`, `timer_rotate(..., duration, speed=30, direction="left", debug=False)`, `timer_forward(..., duration, speed=100, debug=False)`. Duration is seconds; speed is PWM percent. Both timed helpers attempt to stop both motors on normal completion, Ctrl+C or an error, even if the first stop call fails. Nonpositive durations do not start movement. Untimed `rotate()` does not stop the motors. |
-| [pid.py](../Codes/pid.py) | `follow_line(motor1, motor2, input1, input2, debug=False)` and `follow_line_reverse(...)` each sample the tracker pair once and return after one proportional steering update. Forward base/gain are 100/30, reverse 50/15; commands are clamped to 0–100%. `debug=True` reports raw readings, validity, error, correction and requested/clamped PWM. The old looping counter-steer function and separate `PID` class are no longer part of this module. |
-| [state.py](../Codes/state.py) | `lineTest(...)`, `rotate_left(...)`, `rotate_right(...)` and `turn_around(...)` implement the route. Callers outside `main()` need their own motor cleanup. Progress messages are unconditional. |
-| [state2.py](../Codes/state2.py) | Unfinished mission/motion-state prototype, not imported by the current entry point. It is not a supported replacement for `state.lineTest()`. |
+| [robot.py](../Codes/robot.py) | `Robot` implements turn commands, single-step forward/reverse steering, `follow_line_for(duration_ms, reverse=False)`, and `follow_line_until_edge(side)` for the route's first-detection stops. `follow_line_until_junction(...)` still uses three consecutive detections. The route's timed steering moves do not stop the motors between steps. |
+| [state.py](../Codes/state.py) | `lineTest(...)` calls `Robot` to run the route. The three standalone turn functions still accept the same arguments and forward to `Robot`. Callers outside `main()` need their own motor cleanup. Progress messages are unconditional. |
 | [functions.py](../Codes/functions.py) | Defines `Servo`, `Gravity`, `Crasher`, `set_grabber_lift_angle(lift_servo, angle, diagnostics=False)` and `set_grabber_opening_angle(opening_servo, angle, diagnostics=False)`, and re-exports the three movement helpers. It does not export `Motor` or `Tracker`; import `Motor` from `motor`. |
 | [VL53L0X driver](../Codes/libs/VL53L0X/VL53L0X.py) | Used by `Gravity`; preserve the `libs/VL53L0X/` path when uploading that wrapper. The current line-test entry point does not use it. |
 
