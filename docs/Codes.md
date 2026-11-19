@@ -6,7 +6,7 @@ Source review and desktop simulations are not Pico or robot acceptance results.
 
 Upload `main.py`, `motor.py`, `robot.py`, `state.py` and `functions.py` together to the Pico's filesystem root using MicroPython. [Codes/main.py](../Codes/main.py) creates the motors and gets the tracker inputs from `functions.make_trackers()`; `state.lineTest()` runs the route with `Robot`. See [the controller guide](../Codes/README.md) for wiring, route behavior and diagnostics.
 
-- Startup creates both motors and four tracker inputs, then waits five seconds before running the route.
+- Startup creates both motors and four tracker inputs, then runs the route without a startup delay.
 - The new-chassis tracker mapping is GP12/GP13 for the main pair and GP18/GP19 for the junction pair. Drive motors remain DIR GP4/PWM GP5 and DIR GP7/PWM GP6.
 - `state.lineTest()` uses `Robot` actions to travel from the starting box via the rack and loading bays, simulate loading/drop-off and return towards the start. Sensor waits are blocking and have no timeout.
 - `main()` attempts to stop both motors in `finally` on completion, Ctrl+C or another error, including partial startup. Errors are not swallowed.

@@ -15,7 +15,7 @@ These are GPIO numbers, not physical header-pin numbers. Tracker GPIOs and the w
 
 ## Route and control
 
-After creating the motors and four pull-up tracker inputs, `main()` waits five seconds before calling `lineTest()`. The route leaves the starting box, passes the two loading bays, approaches the rack, simulates loading, reverses and turns back, simulates a drop-off, then returns towards the start.
+After creating the motors and four pull-up tracker inputs, `main()` calls `lineTest()` without a startup delay. The route leaves the starting box, passes the two loading bays, approaches the rack, simulates loading, reverses and turns back, simulates a drop-off, then returns towards the start.
 
 `state.py` keeps the route sequence; `Robot` handles the repeated moves. `Robot.follow_line()` and `Robot.follow_line_reverse()` each read both middle trackers once and update steering. Forward steering uses a 100% base command and proportional gain 30; reverse uses 50% and gain 15. Both wheel commands are clamped to 0–100% before reaching PWM. The route's single-side waits end on the first detected edge, not the three consecutive detections used by `follow_line_until_junction()`.
 
@@ -23,9 +23,9 @@ Left and right turns advance for 50 ms before rotating. Their completion depends
 
 ## Diagnostics and validation
 
-- Call `main.main(debug=True)` from the REPL to print startup GPIOs, completed turn and edge-wait readings, elapsed times for timed segments, and the final exit reason. Importing `main` does not start the route.
-- To inspect a tracker, pass one of the pins from `functions.make_trackers()` to `functions.read_tracker(tracker, diagnostics=True)` and print the result. It reports the raw level, validity and black/white interpretation from one read.
-- For an individual steering update, pass `debug=True` to `Robot.follow_line()` or `Robot.follow_line_reverse()` to print the sampled raw tracker values, validity, error, proportional correction, requested PWM and clamped PWM commands. The route does not print these per-step diagnostics.
+- Call `main.main(debug=True)` from the REPL to print completed left and right turn readings, edge-wait readings and elapsed times for timed segments. Importing `main` does not start the route.
+- To inspect a tracker, pass one of the pins from `functions.make_trackers()` to `functions.read_tracker(tracker, diagnostics=True)` and print the result. It reports the raw level and black/white interpretation from one read.
+- For an individual steering update, pass `debug=True` to `Robot.follow_line()` or `Robot.follow_line_reverse()` to print the sampled raw tracker values, error, proportional correction, requested PWM and clamped PWM commands. The route does not print these per-step diagnostics.
 - The route's existing progress messages and `Motor.off()` messages remain unconditional.
 
 Desktop simulations can check imports, steering commands, route control flow and cleanup. They do not establish actual speed, turn angle or successful navigation. Tracker polarity, PWM tuning, timing, loading/drop-off geometry and the full route remain **unverified on hardware** for this merged version. There is no current automated test runner or software CI workflow; `SampleCodes/sw/test_*.py` are hardware bench scripts.

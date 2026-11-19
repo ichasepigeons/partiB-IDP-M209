@@ -1,6 +1,6 @@
 import time
 from functions import (
-    TRACKER_BLACK, TRACKER_WHITE, on_black, on_white, read_tracker, valid_level,
+    TRACKER_BLACK, TRACKER_WHITE, on_black, on_white, read_tracker,
 )
 from motor import rotate
 
@@ -42,7 +42,6 @@ class Robot:
             print({
                 "state": "follow_line_reverse" if reverse else "follow_line",
                 "raw_left": left_sensor, "raw_right": right_sensor,
-                "valid": valid_level(left_sensor) and valid_level(right_sensor),
                 "err": err, "p": u, "k_p": k_p,
                 "left_requested_pwm_percent": requested_left,
                 "right_requested_pwm_percent": requested_right,
@@ -90,7 +89,6 @@ class Robot:
                 "settle_target_ms": 100, "settle_elapsed_ms": elapsed_ms,
                 "mid_raw": mid_raw, "mid_exit_level": TRACKER_WHITE,
                 "edge_raw": edge_raw, "edge_exit_level": TRACKER_BLACK,
-                "valid": valid_level(mid_raw) and valid_level(edge_raw),
                 "heading": self.heading,
             })
 
@@ -145,7 +143,6 @@ class Robot:
             print({
                 "state": "follow_line_until_edge", "side": side,
                 "edge_raw": raw, "edge_exit_level": TRACKER_WHITE,
-                "valid": valid_level(raw),
             })
 
     def follow_line_until_junction(self, side, stop_motor=False, skip=()):

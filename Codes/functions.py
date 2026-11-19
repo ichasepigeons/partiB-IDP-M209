@@ -16,11 +16,6 @@ def make_trackers():
     return tuple(Pin(pin, Pin.IN, Pin.PULL_UP) for pin in (LT1, LT2, LT3, LT4))
 
 
-# Check whether a digital reading is 0 or 1.
-def valid_level(raw):
-    return raw in (0, 1)
-
-
 # Read the tracker level with optional diagnostics.
 def read_tracker(tracker, diagnostics=False):
     raw = tracker.value()
@@ -31,7 +26,6 @@ def read_tracker(tracker, diagnostics=False):
             "white_level": TRACKER_WHITE,
             "on_black": raw == TRACKER_BLACK,
             "on_white": raw == TRACKER_WHITE,
-            "valid": valid_level(raw),
         }
     return raw
 
@@ -49,7 +43,7 @@ def on_white(tracker):
 class Crasher:
     # Set up the bump switch with the given active level.
     def __init__(self, pin, active_level=0, pull=None):
-        if not valid_level(active_level):
+        if active_level not in (0, 1):
             raise ValueError("active_level must be 0 or 1")
         self.pin = Pin(pin, Pin.IN, pull)
         self.active_level = active_level
@@ -63,7 +57,6 @@ class Crasher:
                 "raw_level": raw,
                 "active_level": self.active_level,
                 "pressed": pressed,
-                "valid": valid_level(raw),
             }
         return pressed
 
