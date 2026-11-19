@@ -37,16 +37,48 @@ def rotate(left_motor, right_motor, speed=30, direction="left"):
         left_motor.Forward(speed)
         right_motor.Reverse(speed)
 
-def timer_rotate(left_motor, right_motor, duration, speed=30, direction="left"):
-    if duration > 0:
-        rotate(left_motor, right_motor, speed, direction)
-        sleep(duration)
-    _stop_motors(left_motor, right_motor)
+
+def _timed_move(left_motor, right_motor, duration, speed, direction, *, turning, debug):
+    commanded_direction = None
+    stop_reason = "duration check failed"
+    try:
+        if duration > 0:
+            stop_reason = "motor command failed or interrupted"
+            if turning:
+                movement = "left" if direction == "left" else "right"
+                rotate(left_motor, right_motor, speed, movement)
+            else:
+                movement = "forward"
+                left_motor.Forward(speed)
+                right_motor.Forward(speed)
+            commanded_direction = movement
+            stop_reason = "wait failed or interrupted"
+            sleep(duration)
+            stop_reason = "duration elapsed"
+        else:
+            stop_reason = "duration not positive"
+    finally:
+        stop_commands_ok = False
+        try:
+            _stop_motors(left_motor, right_motor)
+            stop_commands_ok = True
+        finally:
+            if debug:
+                print({
+                    "action": "timer_rotate" if turning else "timer_forward",
+                    "requested_direction": direction,
+                    "requested_pwm_percent": speed,
+                    "commanded_direction": commanded_direction,
+                    "commanded_pwm_percent": speed if commanded_direction is not None else None,
+                    "duration_s": duration,
+                    "stop_reason": stop_reason,
+                    "stop_commands_ok": stop_commands_ok,
+                })
 
 
-def timer_forward(left_motor, right_motor, duration, speed=100):
-    if duration > 0:
-        left_motor.Forward(speed)
-        right_motor.Forward(speed)
-        sleep(duration)
-    _stop_motors(left_motor, right_motor)
+def timer_rotate(left_motor, right_motor, duration, speed=30, direction="left", debug=False):
+    _timed_move(left_motor, right_motor, duration, speed, direction, turning=True, debug=debug)
+
+
+def timer_forward(left_motor, right_motor, duration, speed=100, debug=False):
+    _timed_move(left_motor, right_motor, duration, speed, "forward", turning=False, debug=debug)

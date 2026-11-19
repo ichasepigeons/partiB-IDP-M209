@@ -1,15 +1,7 @@
-from machine import Pin
+from functions import LT1, LT2, LT3, LT4, make_trackers
 from motor import Motor
 from state import lineTest
 from time import sleep
-
-LT1 = 12
-LT2 = 13
-LT3 = 18
-LT4 = 19
-
-CRASHER1 = 22
-CRASHER2 = 26
 
 MOTOR1_DIR = 0
 MOTOR1_PWM = 1
@@ -32,10 +24,7 @@ def main(debug=False):
     try:
         motor1 = Motor(dirPin=MOTOR3_DIR, PWMPin=MOTOR3_PWM)
         motor2 = Motor(dirPin=MOTOR4_DIR, PWMPin=MOTOR4_PWM)
-        mid_left = Pin(LT1, Pin.IN, Pin.PULL_UP)
-        mid_right = Pin(LT2, Pin.IN, Pin.PULL_UP)
-        edge_left = Pin(LT3, Pin.IN, Pin.PULL_UP)
-        edge_right = Pin(LT4, Pin.IN, Pin.PULL_UP)
+        mid_left, mid_right, edge_left, edge_right = make_trackers()
 
         if debug:
             print({
@@ -45,7 +34,7 @@ def main(debug=False):
             })
         sleep(5)
         stop_reason = "line test interrupted"
-        lineTest(motor1, motor2, mid_left, mid_right, edge_left, edge_right)
+        lineTest(motor1, motor2, mid_left, mid_right, edge_left, edge_right, debug=debug)
         stop_reason = "line test completed"
     finally:
         try:
