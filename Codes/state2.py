@@ -90,6 +90,7 @@ class Robot:
             self.motion = Motion.FOLLOW_LINE
 
         elif action in ("LEFT", "RIGHT"):
+            if junction_no == 1:
             self.turn_direction = action
             self.motion = Motion.TURNING
 
