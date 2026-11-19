@@ -19,7 +19,7 @@ After creating the motors and four pull-up tracker inputs, `main()` waits five s
 
 `state.py` keeps the route sequence; `Robot` handles the repeated moves. `Robot.follow_line()` and `Robot.follow_line_reverse()` each read both middle trackers once and update steering. Forward steering uses a 100% base command and proportional gain 30; reverse uses 50% and gain 15. Both wheel commands are clamped to 0–100% before reaching PWM. The route's single-side waits end on the first detected edge, not the three consecutive detections used by `follow_line_until_junction()`.
 
-Both turn helpers advance for 50 ms before rotating. Their completion depends on the trackers; the route has no sensor-wait timeout. Ctrl+C or another exception propagates out of the route, and `main()` attempts to stop both motors in `finally`, including when startup fails partway through. Direct calls to `state.py` helpers must provide their own cleanup.
+Left and right turns advance for 50 ms before rotating. Their completion depends on the trackers; the route has no sensor-wait timeout. Ctrl+C or another exception propagates out of the route, and `main()` attempts to stop both motors in `finally`, including when startup fails partway through. Callers that use `lineTest()` or `Robot` directly must handle motor cleanup.
 
 ## Diagnostics and validation
 

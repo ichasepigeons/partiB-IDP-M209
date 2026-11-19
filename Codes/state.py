@@ -1,18 +1,6 @@
 import time
 from functions import on_black, on_white
-from robot import Robot, NORTH, EAST, SOUTH, WEST
-
-
-def rotate_left(motorL, motorR, midL, midR, edgeL, edgeR, heading):
-    Robot(motorL, motorR, midL, midR, edgeL, edgeR, heading=heading).rotate_left()
-
-
-def rotate_right(motorL, motorR, midL, midR, edgeL, edgeR, heading):
-    Robot(motorL, motorR, midL, midR, edgeL, edgeR, heading=heading).rotate_right()
-
-
-def turn_around(motorL, motorR, midL, midR, edgeL, edgeR, heading):
-    Robot(motorL, motorR, midL, midR, edgeL, edgeR, heading=heading).turn_around()
+from robot import Robot
 
 
 def lineTest(motorL, motorR, midL, midR, edgeL, edgeR, debug=False):
