@@ -1,6 +1,78 @@
 from machine import I2C, Pin, PWM
 from motor import rotate, timer_forward, timer_rotate
 
+LT1 = 12
+LT2 = 13
+LT3 = 18
+LT4 = 19
+CRASHER1 = 22
+CRASHER2 = 26
+TRACKER_BLACK = 0
+TRACKER_WHITE = 1
+
+
+def make_trackers():
+    return tuple(Pin(pin, Pin.IN, Pin.PULL_UP) for pin in (LT1, LT2, LT3, LT4))
+
+
+def valid_level(raw):
+    return raw in (0, 1)
+
+
+def read_tracker(tracker, diagnostics=False):
+    raw = tracker.value()
+    if diagnostics:
+        return {
+            "raw_level": raw,
+            "black_level": TRACKER_BLACK,
+            "white_level": TRACKER_WHITE,
+            "on_black": raw == TRACKER_BLACK,
+            "on_white": raw == TRACKER_WHITE,
+            "valid": valid_level(raw),
+        }
+    return raw
+
+
+def on_black(tracker):
+    return tracker.value() == TRACKER_BLACK
+
+
+def on_white(tracker):
+    return tracker.value() == TRACKER_WHITE
+
+
+class Crasher:
+    def __init__(self, pin, active_level=0, pull=None):
+        if not valid_level(active_level):
+            raise ValueError("active_level must be 0 or 1")
+        self.pin = Pin(pin, Pin.IN, pull)
+        self.active_level = active_level
+
+    def get_pressed(self, diagnostics=False):
+        raw = self.pin.value()
+        pressed = raw == self.active_level
+        if diagnostics:
+            return {
+                "raw_level": raw,
+                "active_level": self.active_level,
+                "pressed": pressed,
+                "valid": valid_level(raw),
+            }
+        return pressed
+
+
+class Gravity:
+    def __init__(self, i2c=None, address=0x29):
+        from libs.VL53L0X.VL53L0X import VL53L0X
+
+        if i2c is None:
+            i2c = I2C(0, sda=Pin(8), scl=Pin(9), freq=100000)
+        self.sensor = VL53L0X(i2c, address=address)
+
+    def get_distance(self):
+        return self.sensor.read()
+
+
 class Servo:
     MIN_DUTY = 1638
     MID_DUTY = 4915
@@ -15,10 +87,7 @@ class Servo:
 
     def set_angle(self, angle, diagnostics=False):
         requested_angle = angle
-        if angle < 0:
-            angle = 0
-        if angle > 270:
-            angle = 270
+        angle = min(max(angle, 0), 270)
         duty = int(self.MIN_DUTY + (angle / 270) * (self.MAX_DUTY - self.MIN_DUTY))
         self.servo.duty_u16(duty)
         if diagnostics:
@@ -31,41 +100,10 @@ class Servo:
     def off(self):
         self.servo.duty_u16(0)
 
+
 def set_grabber_lift_angle(lift_servo, angle, diagnostics=False):
     return lift_servo.set_angle(angle, diagnostics=diagnostics)
 
+
 def set_grabber_opening_angle(opening_servo, angle, diagnostics=False):
     return opening_servo.set_angle(angle, diagnostics=diagnostics)
-
-class Gravity:
-    def __init__(self, i2c=None, address=0x29):
-        from libs.VL53L0X.VL53L0X import VL53L0X
-
-        if i2c is None:
-            i2c = I2C(
-                0, sda=Pin(8), scl=Pin(9), freq=100000,
-            )
-        self.sensor = VL53L0X(i2c, address=address)
-
-    def get_distance(self):
-        return self.sensor.read()
-
-
-class Crasher:
-    def __init__(self, pin, active_level=0, pull=None):
-        if active_level not in (0, 1):
-            raise ValueError("active_level must be 0 or 1")
-        self.pin = Pin(pin, Pin.IN, pull)
-        self.active_level = active_level
-
-    def get_pressed(self, diagnostics=False):
-        raw = self.pin.value()
-        pressed = raw == self.active_level
-        if diagnostics:
-            return {
-                "raw_level": raw,
-                "active_level": self.active_level,
-                "pressed": pressed,
-                "valid": raw in (0, 1),
-            }
-        return pressed

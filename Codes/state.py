@@ -1,4 +1,5 @@
 import time
+from functions import on_black, on_white
 from robot import Robot, NORTH, EAST, SOUTH, WEST
 
 
@@ -40,7 +41,7 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR, debug=False):
     robot.rotate_left()
     print("Finished turn")
 
-    while midL.value() == 1 or midR.value() == 1:
+    while on_white(midL) or on_white(midR):
         robot.follow_line()
     print("Saw rack")
     motorL.off()
@@ -70,7 +71,7 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR, debug=False):
     print("Finished turn right, starting cooldown")
     robot.follow_line_for(800)
     print("Cooldown ended, continuing forward")
-    while edgeR.value() == 0 and edgeL.value() == 0:
+    while on_black(edgeR) and on_black(edgeL):
         robot.follow_line()
     print("Reached bay, dropping off package")
     motorL.off()
@@ -83,7 +84,7 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR, debug=False):
     while time.ticks_diff(time.ticks_ms(), time_start) < 250:
         motorL.Reverse(speed=50)
         motorR.Reverse(speed=50)
-    while edgeL.value() == 0:
+    while on_black(edgeL):
         motorL.Reverse(speed=50)
         motorR.Reverse(speed=50)
 
@@ -99,7 +100,7 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR, debug=False):
     robot.rotate_right()
     robot.follow_line_for(2000)
 
-    while edgeL.value() == 0 or edgeR.value() == 0:
+    while on_black(edgeL) or on_black(edgeR):
         robot.follow_line()
     robot.follow_line_for(1000)
     robot.follow_line_until_edge("right")

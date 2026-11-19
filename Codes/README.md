@@ -1,6 +1,6 @@
 # Line-test controller
 
-`main.py` runs the route in `state.lineTest()`. Upload `main.py`, `motor.py`, `robot.py` and `state.py` together to the Pico's filesystem root.
+`main.py` runs the route in `state.lineTest()`. Upload `main.py`, `motor.py`, `robot.py`, `state.py` and `functions.py` together to the Pico's filesystem root.
 
 ## New-chassis wiring
 
@@ -11,7 +11,7 @@
 | Left motor direction / PWM | GP4 / GP5 |
 | Right motor direction / PWM | GP7 / GP6 |
 
-These are GPIO numbers, not physical header-pin numbers. The route assumes white reads `1` and black `0`. Verify polarity, wheel direction and tracker placement on the actual chassis. The unused `SERVO2` constant also names GP13; remap it before adding a servo on that channel.
+These are GPIO numbers, not physical header-pin numbers. Tracker GPIOs and the white `1` / black `0` mapping are defined in `functions.py`. Verify polarity, wheel direction and tracker placement on the actual chassis. The unused `SERVO2` constant also names GP13; remap it before adding a servo on that channel.
 
 ## Route and control
 
@@ -24,6 +24,7 @@ Both turn helpers advance for 50 ms before rotating. Their completion depends on
 ## Diagnostics and validation
 
 - Call `main.main(debug=True)` from the REPL to print startup GPIOs, completed turn and edge-wait readings, elapsed times for timed segments, and the final exit reason. Importing `main` does not start the route.
+- To inspect a tracker, pass one of the pins from `functions.make_trackers()` to `functions.read_tracker(tracker, diagnostics=True)` and print the result. It reports the raw level, validity and black/white interpretation from one read.
 - For an individual steering update, pass `debug=True` to `Robot.follow_line()` or `Robot.follow_line_reverse()` to print the sampled raw tracker values, validity, error, proportional correction, requested PWM and clamped PWM commands. The route does not print these per-step diagnostics.
 - The route's existing progress messages and `Motor.off()` messages remain unconditional.
 
