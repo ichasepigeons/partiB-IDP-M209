@@ -4,7 +4,7 @@ from utime import sleep
 
 def test_vl53l0x():
     # I2C0: SDA = GP8, SCL = GP9. Use 100 kHz while troubleshooting.
-    i2c_bus = I2C(id=0, sda=Pin(8), scl=Pin(9), freq=100000)
+    i2c_bus = I2C(0, sda=Pin(8), scl=Pin(9), freq=100000)
     sleep(0.1)
     devices = i2c_bus.scan()
     print("I2C devices:", [hex(address) for address in devices])
@@ -31,7 +31,7 @@ def test_vl53l0x():
         for _ in range(10):
             distance = vl53l0.read()
             print(f"Distance = {distance}mm")  # Check calibration!
-            sleep(0.5)
+            sleep(0.1)
         
         # Stop device
         vl53l0.stop()

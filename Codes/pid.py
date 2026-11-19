@@ -1,22 +1,29 @@
 def follow_line(motor1, motor2, input1, input2):
-    k_i = 1.0
-    k_p = 5.0
-    accum_err = 0.0
+    k_p = 30.0
 
-    while True:
-        # Poll the value
-        value1 = input1.value()
-        value2 = input2.value()
-        value1 *= -1
-        value2 *= -1
-        err = value2 - value1
-        # accum_err += err
+    # Poll the value
+    left_sensor = input1.value()
+    right_sensor = input2.value()
+    err = left_sensor - right_sensor # positive when too far to the right
 
-        u = k_i * accum_err + k_p * err
+    u = k_p * err
 
-        speed1 = int(50 - u)
-        speed2 = int(50 + u)
-        motor1.Forward(speed=speed1)
-        motor2.Forward(speed=speed2)
+    motor1.Forward(speed=int(100 - u))
+    motor2.Forward(speed=int(100 + u))
 
-        print(f"{value1}, {value2}, {u}, {speed1}, {speed2}")
+    #print(f"{left_sensor}, {right_sensor}, {u}, {int(50 - u)}, {int(50 + u)}")
+
+def follow_line_reverse(motor1, motor2, input1, input2):
+    k_p = 15.0
+
+    # Poll the value
+    left_sensor = input1.value()
+    right_sensor = input2.value()
+    err = left_sensor - right_sensor # positive when too far to the right
+
+    u = k_p * err
+
+    motor1.Reverse(speed=int(50 - u))
+    motor2.Reverse(speed=int(50 + u))
+
+    #print(f"{left_sensor}, {right_sensor}, {u}, {int(30 - u)}, {int(30 + u)}")
