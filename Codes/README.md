@@ -26,6 +26,7 @@ Left and right turns advance for 50 ms before rotating. Their completion depends
 - Call `main.main(debug=True)` from the REPL to print completed left and right turn readings, edge-wait readings and elapsed times for timed segments. Importing `main` does not start the route.
 - To inspect a tracker, pass one of the pins from `functions.make_trackers()` to `functions.read_tracker(tracker, diagnostics=True)` and print the result. It reports the raw level and black/white interpretation from one read.
 - For an individual steering update, pass `debug=True` to `Robot.follow_line()` or `Robot.follow_line_reverse()` to print the sampled raw tracker values, error, proportional correction, requested PWM and clamped PWM commands. The route does not print these per-step diagnostics.
-- The route's existing progress messages and `Motor.off()` messages remain unconditional.
+- Pass `diagnostics=True` to `Motor.Forward()` or `Motor.Reverse()` to inspect the requested PWM percentage, direction pin level and 16-bit PWM duty. The timed motor helpers log one summary per move with `debug=True`.
+- `Motor.off()` sets PWM duty to zero without printing. The route's existing progress messages remain unconditional.
 
 Desktop simulations can check imports, steering commands, route control flow and cleanup. They do not establish actual speed, turn angle or successful navigation. Tracker polarity, PWM tuning, timing, loading/drop-off geometry and the full route remain **unverified on hardware** for this merged version. There is no current automated test runner or software CI workflow; `SampleCodes/sw/test_*.py` are hardware bench scripts.

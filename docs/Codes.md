@@ -25,6 +25,8 @@ These are GPIO numbers, not physical header-pin numbers. The route assumes white
 
 `Servo.set_angle()` clamps commands to 0–270 degrees; the two grabber helpers pass their servo and angle to this method. Pass `diagnostics=True` to either helper or directly to `set_angle()` to return the requested angle, clamped angle command and 16-bit PWM duty; the default return remains `None`. These values are commands, not measured mechanical angles. `off()` disables PWM and is not a mechanical brake. `Gravity()` defaults to I²C0, SDA GP8/SCL GP9, 100 kHz and address `0x29`; `get_distance()` returns the driver's reading and propagates I²C/timeout errors. `Crasher(pin, active_level=0, pull=None)` exposes raw state and interpretation with `get_pressed(diagnostics=True)` while its default return remains a boolean. Tracker and bumper GPIOs are in `functions.py`; motor and servo pins are in `main.py`.
 
+Pass `diagnostics=True` to `Motor.Forward()` or `Motor.Reverse()` to return the requested direction and PWM percentage, the direction pin level (`FORWARD = 0`, `BACKWARD = 1`) and the written `duty_u16`. The default return is `None`, and `Motor.off()` sets duty to zero without printing.
+
 Pass `debug=True` to either timed motor helper to report the requested direction, PWM percentage and duration, the movement command if both motor calls returned, the reason the action exited, and whether both stop calls succeeded. This output reports commands, not measured movement or braking.
 
 ## Verification and operation boundary

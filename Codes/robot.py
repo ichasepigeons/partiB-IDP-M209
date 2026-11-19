@@ -99,18 +99,14 @@ class Robot:
         self._rotate("right", self.midL, self.edgeR, 1)
 
     def turn_around(self):
-
         while on_black(self.edgeR):
-            self.motorL.Forward(speed=50)
-            self.motorR.Reverse(speed=50)
+            rotate(self.motorL, self.motorR, speed=50, direction="right")
         while on_black(self.midL):
-            self.motorL.Forward(speed=50)
-            self.motorR.Reverse(speed=50)
+            rotate(self.motorL, self.motorR, speed=50, direction="right")
 
         time_start = time.ticks_ms()
         while time.ticks_diff(time.ticks_ms(), time_start) < 200:
-            self.motorL.Forward(speed=50)
-            self.motorR.Reverse(speed=50)
+            rotate(self.motorL, self.motorR, speed=50, direction="right")
 
         self.heading = (self.heading + 2) % 4
 
