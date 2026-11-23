@@ -5,6 +5,37 @@ from utime import sleep
 FORWARD = 0
 BACKWARD = 1
 
+class Servo:
+    MIN_DUTY = 1638 # 0°
+    MID_DUTY = 4915 # 135°
+    MAX_DUTY = 8192 # 270°
+    
+    def __init__(self, ServoPin):
+        self.servo = PWM(ServoPin)
+        self.servo.freq(50)  # 50 Hz for servo
+ 
+    # Convert angle (0–270) to duty
+    def set_angle(self, angle):
+       # Clamp angle
+       if angle < 0:
+           angle = 0
+       if angle > 270:
+           angle = 270
+ 
+       duty = int(Servo.MIN_DUTY + (angle / 270) * (Servo.MAX_DUTY - Servo.MIN_DUTY))
+       self.servo.duty_u16(duty)
+
+    def pinch(self):
+        self.set_angle(240)
+    def release(self):
+        self.set_angle(270)
+
+    def up(self):
+        self.set_angle(80)
+    def middle(self):
+        self.set_angle(45)
+    def down(self):
+        self.set_angle(0)
 
 class Motor:
     def __init__(self, dirPin, PWMPin):
