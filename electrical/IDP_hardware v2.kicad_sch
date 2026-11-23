@@ -19030,7 +19030,7 @@
 			(uuid "ed67c83a-b8c4-4e82-be18-71ac6a005aa4")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "Resistor4")
 					(unit 1)
@@ -19105,9 +19105,87 @@
 			)
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "U4")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:+3V3")
+		(at 203.2 36.83 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "16e08e32-afc7-4a74-b464-213b4060520b")
+		(property "Reference" "#PWR016"
+			(at 203.2 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+3V3"
+			(at 203.2 31.75 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 203.2 36.83 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 203.2 36.83 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"+3V3\""
+			(at 203.2 36.83 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "80c255d1-d932-4a09-8a2c-f36a0d95acba")
+		)
+		(instances
+			(project "IDP_hardware v2"
+				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
+					(reference "#PWR016")
 					(unit 1)
 				)
 			)
@@ -19183,7 +19261,7 @@
 			(uuid "2eb3c8ce-55a2-4249-a45d-0f96a572c157")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR02")
 					(unit 1)
@@ -19263,7 +19341,7 @@
 			(uuid "f7e719cb-e502-4022-abf5-658e826027e2")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "M2")
 					(unit 1)
@@ -19342,7 +19420,7 @@
 			(uuid "be94558f-df21-44e2-94aa-8319545b85a9")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR08")
 					(unit 1)
@@ -19421,7 +19499,7 @@
 			(uuid "46eb2638-891c-4066-abd8-cc99c6a6da79")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR09")
 					(unit 1)
@@ -19508,7 +19586,7 @@
 			(uuid "4896cea4-63b1-42e2-9196-04175b921f39")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "Sensor1")
 					(unit 1)
@@ -19587,7 +19665,7 @@
 			(uuid "f0975e5b-3330-4f95-8757-80b686153e76")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR010")
 					(unit 1)
@@ -19845,88 +19923,9 @@
 			(uuid "48553eae-2325-4c90-996c-6603a26a6dd9")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "A1")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 226.06 36.83 180)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "4794b6a5-72cc-4ded-a8a2-67f294f8822f")
-		(property "Reference" "#PWR018"
-			(at 226.06 30.48 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 228.6 35.5599 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(property "Footprint" ""
-			(at 226.06 36.83 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 226.06 36.83 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 226.06 36.83 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "69c930e9-0ba6-479a-b74c-d5aab848205a")
-		)
-		(instances
-			(project "IDP_hardware"
-				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
-					(reference "#PWR018")
 					(unit 1)
 				)
 			)
@@ -20011,7 +20010,7 @@
 			(uuid "1161053b-ad90-4cfa-b489-15507e55ce62")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "Sensor3")
 					(unit 1)
@@ -20021,7 +20020,7 @@
 	)
 	(symbol
 		(lib_id "IDP:LED_Red")
-		(at 245.11 25.4 0)
+		(at 247.65 25.4 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -20032,7 +20031,7 @@
 		(fields_autoplaced yes)
 		(uuid "500cc5cf-2998-4afa-a2fb-b45312869eb1")
 		(property "Reference" "LED3"
-			(at 245.11 30.48 0)
+			(at 247.65 20.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace yes)
@@ -20043,7 +20042,7 @@
 			)
 		)
 		(property "Value" ""
-			(at 245.11 25.4 0)
+			(at 247.65 25.4 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -20053,7 +20052,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 245.11 25.4 0)
+			(at 247.65 25.4 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -20064,7 +20063,7 @@
 			)
 		)
 		(property "Datasheet" "https://static.rapidonline.com/pdf/55-0150.pdf"
-			(at 246.507 17.78 0)
+			(at 246.253 33.02 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -20075,7 +20074,7 @@
 			)
 		)
 		(property "Description" "Kingbright L-7104Id 3mm Red LED Diffused 20mcd"
-			(at 246.507 20.32 0)
+			(at 246.253 30.48 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -20092,7 +20091,7 @@
 			(uuid "2d4966fc-eae4-43cf-aeed-4de55dbedb88")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "LED3")
 					(unit 1)
@@ -20176,7 +20175,7 @@
 			(uuid "b95344f3-67c2-43b9-98a0-3e60f1f30b34")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "Resistor1")
 					(unit 1)
@@ -20267,7 +20266,7 @@
 			(uuid "872e37cf-6d21-4b2f-b9bf-ac7eaee5da35")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "Sensor5")
 					(unit 1)
@@ -20347,7 +20346,7 @@
 			(uuid "2fa156a1-0606-4ab4-a001-9059aeabd3d4")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "M1")
 					(unit 1)
@@ -20434,7 +20433,7 @@
 			(uuid "3d62c70b-59f0-4d3d-8734-6f581f4a06f9")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "Sensor4")
 					(unit 1)
@@ -20512,7 +20511,7 @@
 			(uuid "3bfd97fb-6b8a-466c-9761-b5bbe52d26e4")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR015")
 					(unit 1)
@@ -20522,7 +20521,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 223.52 53.34 0)
+		(at 223.52 52.07 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -20533,7 +20532,7 @@
 		(fields_autoplaced yes)
 		(uuid "7e531016-182c-4bc0-a9d1-984e13f65f6b")
 		(property "Reference" "#PWR021"
-			(at 223.52 59.69 0)
+			(at 223.52 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -20544,7 +20543,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 223.52 58.42 0)
+			(at 223.52 57.15 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -20554,7 +20553,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 223.52 53.34 0)
+			(at 223.52 52.07 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -20565,7 +20564,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 223.52 53.34 0)
+			(at 223.52 52.07 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -20576,7 +20575,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 223.52 53.34 0)
+			(at 223.52 52.07 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -20590,7 +20589,7 @@
 			(uuid "226e1e8d-b717-4c43-80b6-54c711f445e0")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR021")
 					(unit 1)
@@ -20668,7 +20667,7 @@
 			(uuid "0d5f381a-463b-4702-98d7-71894dcb7455")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR07")
 					(unit 1)
@@ -20747,7 +20746,7 @@
 			(uuid "c8a7b702-d5bb-40a6-8a6d-0dda997d329b")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR028")
 					(unit 1)
@@ -20838,7 +20837,7 @@
 			(uuid "58d97ff9-2dc8-404d-a0d1-bc86ef81ef68")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "Sensor6")
 					(unit 1)
@@ -20917,7 +20916,7 @@
 			(uuid "4a5c0759-4634-4567-9569-5a50436ea221")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR011")
 					(unit 1)
@@ -21004,7 +21003,7 @@
 			(uuid "160c8d7f-5814-4fb3-ad2f-ccf43f2272c8")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "Sensor2")
 					(unit 1)
@@ -21086,7 +21085,7 @@
 			(uuid "8f0073d6-7be3-4dfc-84c8-c0c155b452dd")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "PushButton1")
 					(unit 1)
@@ -21164,7 +21163,7 @@
 			(uuid "ff336d97-0c4b-491b-b390-ba722f346a42")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR020")
 					(unit 1)
@@ -21249,7 +21248,7 @@
 			(uuid "19b03b70-ec8f-443e-945d-e8acf720aa86")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "U2")
 					(unit 1)
@@ -21327,7 +21326,7 @@
 			(uuid "08d7a9cd-fc33-4175-b0fd-bb0d88305d63")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR06")
 					(unit 1)
@@ -21406,7 +21405,7 @@
 			(uuid "6e19c4c6-7246-40e4-a702-1b48f8f8b8ce")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR01")
 					(unit 1)
@@ -21485,7 +21484,7 @@
 			(uuid "c93b8526-f857-4038-9a9e-3546e7fcda17")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR022")
 					(unit 1)
@@ -21564,7 +21563,7 @@
 			(uuid "d730ee34-f7d1-412f-9425-12ff96586ddd")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR024")
 					(unit 1)
@@ -21642,7 +21641,7 @@
 			(uuid "20bc5af9-d374-447c-8de2-b15799351aca")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR03")
 					(unit 1)
@@ -21720,7 +21719,7 @@
 			(uuid "cce3b55e-e67a-4ca7-a821-f6930d6543c6")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR014")
 					(unit 1)
@@ -21804,7 +21803,7 @@
 			(uuid "f1da8795-2faf-47d2-80a0-f3c42e688e31")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "Resistor2")
 					(unit 1)
@@ -21889,7 +21888,7 @@
 			(uuid "48b2a700-2573-4ec3-8536-61eaad117916")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "U3")
 					(unit 1)
@@ -21968,7 +21967,7 @@
 			(uuid "bfc55f3c-1867-4dfd-bb03-c596369c1933")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR025")
 					(unit 1)
@@ -22046,7 +22045,7 @@
 			(uuid "01f82cc9-8efd-492b-8536-877ea6f2b02f")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR05")
 					(unit 1)
@@ -22129,9 +22128,87 @@
 			(uuid "afaf862b-48a4-4ba6-a7fb-df3cf9d27dad")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "U5")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:+3V3")
+		(at 226.06 36.83 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "c7bdc405-a688-4606-8c95-6fb108833f20")
+		(property "Reference" "#PWR018"
+			(at 226.06 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+3V3"
+			(at 226.06 31.75 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 226.06 36.83 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 226.06 36.83 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"+3V3\""
+			(at 226.06 36.83 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "e5dad85d-9df8-4860-9fe1-cf280d09898b")
+		)
+		(instances
+			(project "IDP_hardware v2"
+				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
+					(reference "#PWR018")
 					(unit 1)
 				)
 			)
@@ -22213,7 +22290,7 @@
 			(uuid "83496f35-b9d6-4e09-9cdb-68e7e7f3d4f8")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "Resistor6")
 					(unit 1)
@@ -22222,8 +22299,8 @@
 		)
 	)
 	(symbol
-		(lib_id "power:GND")
-		(at 218.44 36.83 180)
+		(lib_id "power:+3V3")
+		(at 218.44 36.83 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -22232,9 +22309,9 @@
 		(in_pos_files yes)
 		(dnp no)
 		(fields_autoplaced yes)
-		(uuid "d1931fd8-a3a4-4adb-b5c6-4e8818fc0699")
+		(uuid "cac7ebeb-0db5-46ed-86fa-5a0fbe3f67cb")
 		(property "Reference" "#PWR017"
-			(at 218.44 30.48 0)
+			(at 218.44 40.64 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -22244,15 +22321,14 @@
 				)
 			)
 		)
-		(property "Value" "GND"
-			(at 220.98 35.5599 0)
+		(property "Value" "+3V3"
+			(at 218.44 31.75 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify right)
 			)
 		)
 		(property "Footprint" ""
@@ -22277,7 +22353,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+		(property "Description" "Power symbol creates a global label with name \"+3V3\""
 			(at 218.44 36.83 0)
 			(hide yes)
 			(show_name no)
@@ -22289,10 +22365,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "6d0bf358-0f0c-49c3-948c-a7f06b607205")
+			(uuid "649f95d5-b888-47ca-a0fd-0751ec85bb6b")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR017")
 					(unit 1)
@@ -22376,7 +22452,7 @@
 			(uuid "bccf7cac-aaf2-47e6-947e-6e5b9ed1795c")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "Resistor5")
 					(unit 1)
@@ -22460,7 +22536,7 @@
 			(uuid "f4d838f8-74c7-4714-915c-f285ed868d42")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "Resistor3")
 					(unit 1)
@@ -22470,7 +22546,7 @@
 	)
 	(symbol
 		(lib_id "IDP:LED_Red")
-		(at 226.06 26.67 0)
+		(at 228.6 26.67 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -22481,7 +22557,7 @@
 		(fields_autoplaced yes)
 		(uuid "db7e9145-160e-466d-9a21-1f8226568401")
 		(property "Reference" "LED2"
-			(at 226.06 31.75 0)
+			(at 228.6 21.59 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace yes)
@@ -22492,7 +22568,7 @@
 			)
 		)
 		(property "Value" ""
-			(at 226.06 26.67 0)
+			(at 228.6 26.67 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -22502,7 +22578,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 226.06 26.67 0)
+			(at 228.6 26.67 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -22513,7 +22589,7 @@
 			)
 		)
 		(property "Datasheet" "https://static.rapidonline.com/pdf/55-0150.pdf"
-			(at 227.457 19.05 0)
+			(at 227.203 34.29 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -22524,7 +22600,7 @@
 			)
 		)
 		(property "Description" "Kingbright L-7104Id 3mm Red LED Diffused 20mcd"
-			(at 227.457 21.59 0)
+			(at 227.203 31.75 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -22541,7 +22617,7 @@
 			(uuid "8e79e78f-f935-4ae3-a179-50c4a8d9d15f")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "LED2")
 					(unit 1)
@@ -22619,7 +22695,7 @@
 			(uuid "cd6ce169-484f-4518-864a-300e29728e53")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR012")
 					(unit 1)
@@ -22698,7 +22774,7 @@
 			(uuid "4a3d93b9-7cea-4f42-b875-89d3aa071de1")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR013")
 					(unit 1)
@@ -22776,7 +22852,7 @@
 			(uuid "c19227c5-f2d5-4d22-9bed-ec759078240d")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR04")
 					(unit 1)
@@ -22855,88 +22931,9 @@
 			(uuid "d9834e63-90be-46f6-b234-34fd26d3d7e3")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR027")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 203.2 36.83 180)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "ef407798-a331-454a-89f0-2d1aafe61548")
-		(property "Reference" "#PWR016"
-			(at 203.2 30.48 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 205.74 35.5599 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(property "Footprint" ""
-			(at 203.2 36.83 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 203.2 36.83 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 203.2 36.83 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "ca449fab-022a-43bd-8bd8-02a4f95f2a2e")
-		)
-		(instances
-			(project "IDP_hardware"
-				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
-					(reference "#PWR016")
 					(unit 1)
 				)
 			)
@@ -23017,7 +23014,7 @@
 			(uuid "69a509b5-445a-43da-a4e7-25eee6cba9e0")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "U1")
 					(unit 1)
@@ -23108,7 +23105,7 @@
 			(uuid "a28f6fd2-e089-4a43-82fc-fd70636e54d7")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "C1")
 					(unit 1)
@@ -23186,7 +23183,7 @@
 			(uuid "49d3349a-bcc8-4c1c-9018-bf4dc59f2c6e")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR019")
 					(unit 1)
@@ -23265,7 +23262,7 @@
 			(uuid "aa87600e-6d90-4433-bcfb-1d97ce61afcd")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR023")
 					(unit 1)
@@ -23275,7 +23272,7 @@
 	)
 	(symbol
 		(lib_id "IDP:LED_Red")
-		(at 210.82 25.4 0)
+		(at 213.36 25.4 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -23286,7 +23283,7 @@
 		(fields_autoplaced yes)
 		(uuid "f8885a33-9fc9-46cb-a095-53ef0256c9d7")
 		(property "Reference" "LED1"
-			(at 210.82 30.48 0)
+			(at 213.36 20.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace yes)
@@ -23297,7 +23294,7 @@
 			)
 		)
 		(property "Value" ""
-			(at 210.82 25.4 0)
+			(at 213.36 25.4 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -23307,7 +23304,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 210.82 25.4 0)
+			(at 213.36 25.4 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -23318,7 +23315,7 @@
 			)
 		)
 		(property "Datasheet" "https://static.rapidonline.com/pdf/55-0150.pdf"
-			(at 212.217 17.78 0)
+			(at 211.963 33.02 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -23329,7 +23326,7 @@
 			)
 		)
 		(property "Description" "Kingbright L-7104Id 3mm Red LED Diffused 20mcd"
-			(at 212.217 20.32 0)
+			(at 211.963 30.48 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -23346,7 +23343,7 @@
 			(uuid "adc4ecc1-5ac3-403d-9cf1-00206817c979")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "LED1")
 					(unit 1)
@@ -23475,7 +23472,7 @@
 			(uuid "0cbd6086-0e07-41c9-bf9f-05db2c5813bd")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "Chip1")
 					(unit 1)
@@ -23554,7 +23551,7 @@
 			(uuid "af931b6e-28eb-4348-b32f-85de393c35f3")
 		)
 		(instances
-			(project "IDP_hardware"
+			(project "IDP_hardware v2"
 				(path "/7886e526-8bbb-4572-81ce-5a30013a3d6c"
 					(reference "#PWR026")
 					(unit 1)
