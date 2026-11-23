@@ -2,7 +2,6 @@ import time
 from functions import (
     TRACKER_BLACK, TRACKER_WHITE, on_black, on_white, read_tracker,
 )
-from motor import rotate
 
 NORTH = 0
 EAST = 1
@@ -64,16 +63,32 @@ class Robot:
             self.motorR.Forward(speed=speed)
 
         while read_tracker(self.midL) or read_tracker(self.midR):
-            rotate(self.motorL, self.motorR, speed, direction)
+            if direction == "left":
+                self.motorL.Reverse(speed)
+                self.motorR.Forward(speed)
+            else:
+                self.motorL.Forward(speed)
+                self.motorR.Reverse(speed)
+#
         mid_raw = read_tracker(mid)
         while mid_raw == TRACKER_BLACK:
-            rotate(self.motorL, self.motorR, speed, direction)
+            if direction == "left":
+                self.motorL.Reverse(speed)
+                self.motorR.Forward(speed)
+            else:
+                self.motorL.Forward(speed)
+                self.motorR.Reverse(speed)
             mid_raw = read_tracker(mid)
 
         time_start = time.ticks_ms()
         elapsed_ms = time.ticks_diff(time.ticks_ms(), time_start)
         while elapsed_ms < 100:
-            rotate(self.motorL, self.motorR, speed, direction)
+            if direction == "left":
+                self.motorL.Reverse(speed)
+                self.motorR.Forward(speed)
+            else:
+                self.motorL.Forward(speed)
+                self.motorR.Reverse(speed)
             elapsed_ms = time.ticks_diff(time.ticks_ms(), time_start)
 
         edge_raw = read_tracker(edge)
@@ -100,13 +115,16 @@ class Robot:
 
     def turn_around(self):
         while on_black(self.edgeR):
-            rotate(self.motorL, self.motorR, speed=50, direction="right")
+            self.motorL.Forward(50)
+            self.motorR.Reverse(50)
         while on_black(self.midL):
-            rotate(self.motorL, self.motorR, speed=50, direction="right")
+            self.motorL.Forward(50)
+            self.motorR.Reverse(50)
 
         time_start = time.ticks_ms()
         while time.ticks_diff(time.ticks_ms(), time_start) < 200:
-            rotate(self.motorL, self.motorR, speed=50, direction="right")
+            self.motorL.Forward(50)
+            self.motorR.Reverse(50)
 
         self.heading = (self.heading + 2) % 4
 

@@ -1,8 +1,8 @@
 from machine import I2C, Pin, PWM
 from motor import rotate, timer_forward, timer_rotate
 
-LT1 = 12
-LT2 = 13
+LT1 = 8
+LT2 = 9
 LT3 = 18
 LT4 = 19
 CRASHER1 = 22
