@@ -1,10 +1,6 @@
 import time
 from machine import Pin
 
-from functions import TRACKER_BLACK, TRACKER_WHITE, on_black, on_white
-from motor import Motor, Servo
-from sensor import DistanceSensor
-
 NORTH = 0
 EAST = 1
 SOUTH = 2
@@ -28,7 +24,7 @@ class Robot:
     def __init__(self, motorL:Motor, motorR:Motor, 
                  midL:Pin, midR:Pin, edgeL:Pin, edgeR:Pin, 
                  servo_clamp:Servo, servo_lift:Servo, 
-                 dist_sensor:DistanceSensor,
+                 dist_sensor:int, #Placeholder
                  initial_heading=EAST, debug=False) -> None:
         self.motorL = motorL
         self.motorR = motorR
@@ -117,7 +113,7 @@ class Robot:
             elapsed_ms = time.ticks_diff(time.ticks_ms(), time_start)
 
         edge_raw = read_tracker(edge)
-        while edge_raw == TRACKER_WHITE:
+        while edge_raw == 1:
             self.follow_line_forward_step()
             edge_raw = read_tracker(edge)
         self.heading = (self.heading + heading_delta) % 4
@@ -127,8 +123,8 @@ class Robot:
                 "state": "rotate", "direction": direction,
                 "turn_command_pwm_percent": speed,
                 "settle_target_ms": 100, "settle_elapsed_ms": elapsed_ms,
-                "mid_raw": mid_raw, "mid_exit_level": TRACKER_WHITE,
-                "edge_raw": edge_raw, "edge_exit_level": TRACKER_BLACK,
+                "mid_raw": mid_raw, "mid_exit_level": 1,
+                "edge_raw": edge_raw, "edge_exit_level": 0,
                 "heading": self.heading,
             })
 
@@ -139,10 +135,10 @@ class Robot:
         self._rotate("right", self.midL, self.edgeR, 1)
 
     def turn_around(self):
-        while on_black(self.edgeR):
+        while not self.edgeR.value():
             self.motorL.Forward(50)
             self.motorR.Reverse(50)
-        while on_black(self.midL):
+        while not self.midL.value():
             self.motorL.Forward(50)
             self.motorR.Reverse(50)
 
@@ -189,13 +185,13 @@ class Robot:
             raise ValueError("side must be 'left' or 'right'")
 
         raw = read_tracker(edge)
-        while raw == TRACKER_BLACK:
+        while raw == 0:
             self.follow_line_forward_step()
             raw = read_tracker(edge)
         if self.debug:
             print({
                 "state": "follow_line_until_edge", "side": side,
-                "edge_raw": raw, "edge_exit_level": TRACKER_WHITE,
+                "edge_raw": raw, "edge_exit_level": 1,
             })
 
     def follow_line_until_junction(self, side, stop_motor=False, skip=(), reverse=False):
@@ -213,12 +209,9 @@ class Robot:
             right_raw = None
             while consecutive < 3:
                 if junction_side == "both":
-                    edge_raw = read_tracker(self.edgeL)
-                    right_raw = read_tracker(self.edgeR) if edge_raw == TRACKER_WHITE else None
-                    detected = edge_raw == TRACKER_WHITE and right_raw == TRACKER_WHITE
+                    detected = self.edgeL.value() and self.edgeR.value()
                 else:
-                    edge_raw = read_tracker(sensor)
-                    detected = edge_raw == TRACKER_WHITE
+                    detected = sensor.value()
 
                 if detected:
                     consecutive += 1
@@ -231,10 +224,10 @@ class Robot:
             skipped = index < len(junctions) - 1
             if skipped:
                 if junction_side == "both":
-                    while on_white(self.edgeL) or on_white(self.edgeR):
+                    while self.edgeL.value() or self.edgeR.value():
                         step()
                 else:
-                    while on_white(sensor):
+                    while sensor.value():
                         step()
             elif stop_motor:
                 self.brake_motor()

@@ -1,9 +1,8 @@
+from motor import *
+from sensor import *
+from state import *
 from time import sleep
-
-from functions import make_trackers
-from motor import Motor, Servo
-from sensor import DistanceSensor
-from state import grabTest
+from machine import Pin
 
 MOTOR1_DIR = 0
 MOTOR1_PWM = 1
@@ -13,6 +12,11 @@ MOTOR3_DIR = 4
 MOTOR3_PWM = 5
 MOTOR4_DIR = 7
 MOTOR4_PWM = 6
+
+MID_LEFT = 8
+MID_RIGHT = 9
+EDGE_LEFT = 18
+EDGE_RIGHT = 19
 
 SERVO1 = 15
 SERVO2 = 13
@@ -35,8 +39,11 @@ def main(debug=False):
             DISTANCE_SDA, DISTANCE_SCL, bus_id=DISTANCE_I2C_ID, debug=debug,
         )
 
-        mid_left, mid_right, edge_left, edge_right = make_trackers()
-        stop_reason = "startup delay interrupted or failed"
+        mid_left = Pin(MID_LEFT, Pin.IN, Pin.PULL_UP)
+        mid_right = Pin(MID_RIGHT, Pin.IN, Pin.PULL_UP)
+        edge_left = Pin(EDGE_LEFT, Pin.IN, Pin.PULL_UP)
+        edge_right = Pin(EDGE_RIGHT, Pin.IN, Pin.PULL_UP)
+
         sleep(3)
         stop_reason = "grab test interrupted or failed"
         grabTest(

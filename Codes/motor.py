@@ -86,8 +86,8 @@ def _turn(left_motor, right_motor, speed, direction):
     return "right"
 
 
-def rotate(left_motor, right_motor, speed=30, direction="left"):
-    _turn(left_motor, right_motor, speed, direction)
+# def rotate(left_motor, right_motor, speed=30, direction="left"):
+#     _turn(left_motor, right_motor, speed, direction)
 
 
 def _timed_move(left_motor, right_motor, duration, speed, direction, *, action, debug):

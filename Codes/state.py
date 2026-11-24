@@ -1,5 +1,4 @@
 import time
-from functions import on_black, on_white
 from robot import EAST, Robot
 
 
@@ -36,7 +35,7 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR,
     robot.rotate_left()
     print("Finished turn")
 
-    while on_white(midL) or on_white(midR):
+    while midL.value() or midR.value():
         robot.follow_line_forward_step()
     print("Saw rack")
     motorL.off()
@@ -66,7 +65,7 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR,
     print("Finished turn right, starting cooldown")
     robot.follow_line_for(800)
     print("Cooldown ended, continuing forward")
-    while on_black(edgeR) and on_black(edgeL):
+    while not edgeR.value() and not edgeL.value():
         robot.follow_line_forward_step()
     print("Reached bay, dropping off package")
     motorL.off()
@@ -79,7 +78,7 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR,
     while time.ticks_diff(time.ticks_ms(), time_start) < 250:
         motorL.Reverse(speed=50)
         motorR.Reverse(speed=50)
-    while on_black(edgeL):
+    while not edgeL.value():
         motorL.Reverse(speed=50)
         motorR.Reverse(speed=50)
 
@@ -101,7 +100,7 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR,
     while time.ticks_diff(time.ticks_ms(), time_start) < 2000:
         follow_line_forward_step(motorL, motorR, midL, midR)
 
-    while edgeL.value() == 0 or edgeR.value() == 0:
+    while not edgeL.value() or not edgeR.value():
         follow_line_forward_step(motorL, motorR, midL, midR)
     time_start = time.ticks_ms()
     while time.ticks_diff(time.ticks_ms(), time_start) < 1000:
@@ -121,7 +120,7 @@ def checkBoxes(motorL, motorR, midL, midR, edgeL, edgeR):
             follow_line_forward_step(motorL, motorR, midL, midR)
             
         rotate_right(motorL, motorR, midL, midR, edgeL, edgeR, heading)
-        while midL.value() == 1 or midR.value() == 1:
+        while midL.value() or midR.value():
             follow_line_forward_step(motorL, motorR, midL, midR)
         print("Saw rack")
         motorL.off()
@@ -163,7 +162,7 @@ def checkBoxes(motorL, motorR, midL, midR, edgeL, edgeR):
         junction -= 1
 
     print("Exited rack area")
-    while on_black(edgeL) or on_black(edgeR):
+    while not edgeL.value() or not edgeR.value():
         robot.follow_line_forward_step()
     robot.follow_line_for(1000)
     robot.follow_line_until_edge("right")
@@ -214,7 +213,7 @@ def grabTest(motorL, motorR, midL, midR, edgeL, edgeR,
         robot.follow_line_for(2000)
 
     else:
-        while on_white(midL) or on_white(midR):
+        while midL.value() or midR.value():
             robot.follow_line_forward_step()
         print("Saw rack")
         motorL.off()
