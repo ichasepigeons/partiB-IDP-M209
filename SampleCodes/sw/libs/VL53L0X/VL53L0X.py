@@ -366,15 +366,20 @@ class VL53L0X:
         return count, is_aperture
 
     def _calibrate(self, vhv_init_byte):
+        self.last_calibration_status = None
         self._register(_SYSRANGE_START, 0x01 | vhv_init_byte)
-        for timeout in range(_IO_TIMEOUT):
-            if self._register(_RESULT_INTERRUPT_STATUS) & 0x07:
-                break
-            utime.sleep_ms(1)
-        else:
-            raise TimeoutError()
-        self._register(_INTERRUPT_CLEAR, 0x01)
-        self._register(_SYSRANGE_START, 0x00)
+        try:
+            for _ in range(_IO_TIMEOUT):
+                self.last_calibration_status = self._register(_RESULT_INTERRUPT_STATUS)
+                if self.last_calibration_status & 0x07:
+                    return
+                utime.sleep_ms(1)
+            raise TimeoutError("VL53L0X calibration timed out")
+        finally:
+            try:
+                self._register(_INTERRUPT_CLEAR, 0x01)
+            finally:
+                self._register(_SYSRANGE_START, 0x00)
 
     def start(self, period=0):
         self._config(
@@ -468,19 +473,25 @@ class VL53L0X:
             self._register(PRE_RANGE_CONFIG_VALID_PHASE_LOW, 0x08)
             self._register(PRE_RANGE_CONFIG_VCSEL_PERIOD, vcsel_period_reg)
 
-            new_pre_range_timeout_mclks = self.timeout_microseconds_to_Mclks(self.timeouts["pre_range_us"],
-                                                                             period_pclks)
-            self._register(PRE_RANGE_CONFIG_TIMEOUT_MACROP_HI, self.encode_timeout(new_pre_range_timeout_mclks))
+            new_pre_range_timeout_mclks = self.timeout_microseconds_to_Mclks(
+                self.timeouts["pre_range_us"], period_pclks,
+            )
+            pre_timeout_reg = self.encode_timeout(new_pre_range_timeout_mclks)
+            self._register(PRE_RANGE_CONFIG_TIMEOUT_MACROP_HI, pre_timeout_reg, struct='>H')
+            if self.enables["pre_range"] and self.enables["final_range"]:
+                final_timeout_mclks = self.timeouts["final_range_mclks"] + self.decode_timeout(pre_timeout_reg)
+                self._register(FINAL_RANGE_CONFIG_TIMEOUT_MACROP_HI, self.encode_timeout(final_timeout_mclks), struct='>H')
 
-            new_msrc_timeout_mclks = self.timeout_microseconds_to_Mclks(self.timeouts["msrc_dss_tcc_us"],
-                                                                        period_pclks)
-            self._register(MSRC_CONFIG_TIMEOUT_MACROP, 255 if new_msrc_timeout_mclks > 256 else (new_msrc_timeout_mclks - 1))
+            new_msrc_timeout_mclks = self.timeout_microseconds_to_Mclks(
+                self.timeouts["msrc_dss_tcc_us"], period_pclks,
+            )
+            self._register(MSRC_CONFIG_TIMEOUT_MACROP, min(255, max(0, int(new_msrc_timeout_mclks) - 1)))
         elif type == self.vcsel_period_type[1]:
             if period_pclks == 8:
                 self._register(FINAL_RANGE_CONFIG_VALID_PHASE_HIGH, 0x10)
                 self._register(FINAL_RANGE_CONFIG_VALID_PHASE_LOW, 0x08)
                 self._register(GLOBAL_CONFIG_VCSEL_WIDTH, 0x02)
-                self._(ALGO_PHASECAL_CONFIG_TIMEOUT, 0x0C)
+                self._register(ALGO_PHASECAL_CONFIG_TIMEOUT, 0x0C)
                 self._register(0xFF, 0x01)
                 self._register(ALGO_PHASECAL_LIM, 0x30)
                 self._register(0xFF, 0x00)
@@ -513,20 +524,23 @@ class VL53L0X:
 
             self._register(FINAL_RANGE_CONFIG_VCSEL_PERIOD, vcsel_period_reg)
 
-            new_final_range_timeout_mclks = self.timeout_microseconds_to_Mclks(self.timeouts["final_range_us"], period_pclks)
-
+            new_final_range_timeout_mclks = self.timeout_microseconds_to_Mclks(
+                self.timeouts["final_range_us"], period_pclks,
+            )
             if self.enables["pre_range"]:
-                new_final_range_timeout_mclks += 1
-            self._register(FINAL_RANGE_CONFIG_TIMEOUT_MACROP_HI, self.encode_timeout(new_final_range_timeout_mclks))
+                new_final_range_timeout_mclks += self.timeouts["pre_range_mclks"]
+            self._register(FINAL_RANGE_CONFIG_TIMEOUT_MACROP_HI, self.encode_timeout(new_final_range_timeout_mclks), struct='>H')
         else:
             return False
-        self.set_measurement_timing_budget(self.measurement_timing_budget_us)
-        sequence_config = self._register(SYSTEM_SEQUENCE_CONFIG)
-        self._register(SYSTEM_SEQUENCE_CONFIG, 0x02)
-        self.perform_single_ref_calibration(0x0)
-        self._register(SYSTEM_SEQUENCE_CONFIG, sequence_config)
 
-        return True
+        if self.measurement_timing_budget_us and not self.set_measurement_timing_budget(self.measurement_timing_budget_us):
+            return False
+        sequence_config = self._register(SYSTEM_SEQUENCE_CONFIG)
+        try:
+            self._register(SYSTEM_SEQUENCE_CONFIG, 0x02)
+            return self.perform_single_ref_calibration(0x00)
+        finally:
+            self._register(SYSTEM_SEQUENCE_CONFIG, sequence_config)
 
     def get_sequence_step_enables(self):
         sequence_config = self._register(0x01)
@@ -539,9 +553,9 @@ class VL53L0X:
 
     def get_vcsel_pulse_period(self, type):
         if type == self.vcsel_period_type[0]:
-            return self.decode_Vcsel_period(0x50)
+            return self.decode_Vcsel_period(self._register(PRE_RANGE_CONFIG_VCSEL_PERIOD))
         elif type == self.vcsel_period_type[1]:
-            return self.decode_Vcsel_period(0x70)
+            return self.decode_Vcsel_period(self._register(FINAL_RANGE_CONFIG_VCSEL_PERIOD))
         else:
             return 255
 
@@ -551,12 +565,12 @@ class VL53L0X:
         self.timeouts["msrc_dss_tcc_us"] = self.timeout_Mclks_to_microseconds(self.timeouts["msrc_dss_tcc_mclks"],
                                                                               self.timeouts[
                                                                                   "pre_range_vcsel_period_pclks"])
-        self.timeouts["pre_range_mclks"] = self.decode_timeout(PRE_RANGE_CONFIG_TIMEOUT_MACROP_HI)
+        self.timeouts["pre_range_mclks"] = self.decode_timeout(self._register(PRE_RANGE_CONFIG_TIMEOUT_MACROP_HI, struct='>H'))
         self.timeouts["pre_range_us"] = self.timeout_Mclks_to_microseconds(self.timeouts["pre_range_mclks"],
                                                                            self.timeouts[
                                                                                "pre_range_vcsel_period_pclks"])
         self.timeouts["final_range_vcsel_period_pclks"] = self.get_vcsel_pulse_period(self.vcsel_period_type[1])
-        self.timeouts["final_range_mclks"] = self.decode_timeout(self._register(FINAL_RANGE_CONFIG_TIMEOUT_MACROP_HI))
+        self.timeouts["final_range_mclks"] = self.decode_timeout(self._register(FINAL_RANGE_CONFIG_TIMEOUT_MACROP_HI, struct='>H'))
 
         if self.enables["pre_range"]:
             self.timeouts["final_range_mclks"] -= self.timeouts["pre_range_mclks"]
@@ -589,7 +603,7 @@ class VL53L0X:
             while (ls_byte & 0xFFFFFF00) > 0:
                 ls_byte >>= 1
                 ms_byte += 1
-            return (ms_byte << 8) or (ls_byte & 0xFF)
+            return (ms_byte << 8) | (ls_byte & 0xFF)
         else:
             return 0
 
@@ -629,17 +643,13 @@ class VL53L0X:
 
             if self.enables["pre_range"]:
                 final_range_timeout_mclks += self.timeouts["pre_range_mclks"]
-            self._register(FINAL_RANGE_CONFIG_TIMEOUT_MACROP_HI, self.encode_timeout(final_range_timeout_mclks))
+            self._register(FINAL_RANGE_CONFIG_TIMEOUT_MACROP_HI, self.encode_timeout(final_range_timeout_mclks), struct='>H')
             self.measurement_timing_budget_us = budget_us
         return True
 
     def perform_single_ref_calibration(self, vhv_init_byte):
-        self._register(SYSRANGE_START, 0x01|vhv_init_byte)
-        chrono_start = utime.ticks_ms()
-        while self._register((RESULT_INTERRUPT_STATUS & 0x07) == 0):
-            time_elapsed = utime.ticks_ms() - chrono_start
-            if time_elapsed > _IO_TIMEOUT:
-                return False
-        self._register(SYSTEM_INTERRUPT_CLEAR, 0x01)
-        self._register(SYSRANGE_START, 0x00)
+        try:
+            self._calibrate(vhv_init_byte)
+        except TimeoutError:
+            return False
         return True
