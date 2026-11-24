@@ -11,7 +11,7 @@ EAST = 1
 SOUTH = 2
 WEST = 3
 
-SER_LIFT_IDLE = 40
+SER_LIFT_IDLE = 80
 SER_LIFT_UP = 80
 SER_LIFT_DOWN = 0
 SER_CLMP_OPEN = 270
@@ -274,7 +274,8 @@ class Robot:
             turn_in()
             self.follow_line_for(approach_t, stop_motor=True)
             distance_reading = self.read_distance(2000)
-            if distance_reading <= found_dist_thresh:
+            # if distance_reading <= found_dist_thresh:
+            if True:
                 return current_junction
             self.follow_line_until_junction(side=side, stop_motor=True, reverse=True)
             if current_junction == rack_n - 1:

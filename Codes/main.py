@@ -27,9 +27,10 @@ def main(debug=False):
         motor2 = Motor(dirPin=MOTOR4_DIR, PWMPin=MOTOR4_PWM)
         servo_lift = Servo(SERVO1)
         servo_clamp = Servo(SERVO2)
-        distance_sensor = DistanceSensor(1, 2) # Placeholder
+        distance_sensor = 0 # Placeholder
 
         mid_left, mid_right, edge_left, edge_right = make_trackers()
+        sleep(3)
         grabTest(motor1, motor2, mid_left, mid_right, edge_left, edge_right, servo_clamp, servo_lift, distance_sensor)
 
     finally:
