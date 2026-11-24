@@ -1,6 +1,9 @@
 import time
+from motor import *
+from sensor import *
+from machine import Pin
 from functions import (
-    TRACKER_BLACK, TRACKER_WHITE, on_black, on_white, read_tracker,
+    TRACKER_BLACK, TRACKER_WHITE, on_black, on_white
 )
 
 NORTH = 0
@@ -8,17 +11,40 @@ EAST = 1
 SOUTH = 2
 WEST = 3
 
+SER_LIFT_IDLE = 40
+SER_LIFT_UP = 80
+SER_LIFT_DOWN = 0
+SER_CLMP_OPEN = 270
+SER_CLMP_CLOSE = 240
+SER_WAIT_T = 100
+
+FORWARD_SPEED = 100
+REVERSE_SPEED = 50
+
+def read_tracker(tracker):
+    raw = tracker.value()
+    return raw
+
 class Robot:
-    def __init__(self, motorL, motorR, midL, midR, edgeL, edgeR,
-                 heading=EAST, debug=False) -> None:
+    def __init__(self, motorL:Motor, motorR:Motor, 
+                 midL:Pin, midR:Pin, edgeL:Pin, edgeR:Pin, 
+                 servo_clamp:Servo, servo_lift:Servo, 
+                 dist_sensor:DistanceSensor,
+                 initial_heading=EAST, debug=False) -> None:
         self.motorL = motorL
         self.motorR = motorR
+        self.servo_clamp = servo_clamp
+        self.servo_lift = servo_lift
         self.midL = midL
         self.midR = midR
         self.edgeL = edgeL
         self.edgeR = edgeR
-        self.heading = heading
+        self.dist_sensor = dist_sensor
+        self.heading = initial_heading
         self.debug = debug
+        self.servo_lift.set_angle(SER_LIFT_IDLE)
+        self.servo_clamp.set_angle(SER_CLMP_OPEN)
+        self.servo_state = ["idle", "open"]
 
     def _follow_line_step(self, cruise_speed, k_p, reverse, debug):
         left_sensor = read_tracker(self.midL)
@@ -39,7 +65,7 @@ class Robot:
 
         if debug:
             print({
-                "state": "follow_line_reverse" if reverse else "follow_line",
+                "state": "follow_line_reverse_step" if reverse else "follow_line_forward_step",
                 "raw_left": left_sensor, "raw_right": right_sensor,
                 "err": err, "p": u, "k_p": k_p,
                 "left_requested_pwm_percent": requested_left,
@@ -48,11 +74,11 @@ class Robot:
                 "right_command_pwm_percent": speed_right,
             })
 
-    def follow_line(self, debug=False):
-        self._follow_line_step(100, 30.0, False, debug)
+    def follow_line_forward_step(self, debug=False):
+        self._follow_line_step(FORWARD_SPEED, 30.0, False, debug)
 
-    def follow_line_reverse(self, debug=False):
-        self._follow_line_step(50, 15.0, True, debug)
+    def follow_line_reverse_step(self, debug=False):
+        self._follow_line_step(REVERSE_SPEED, 15.0, True, debug)
 
     def _rotate(self, direction, mid, edge, heading_delta):
         speed = 50
@@ -71,7 +97,7 @@ class Robot:
                 self.motorR.Reverse(speed)
 #
         mid_raw = read_tracker(mid)
-        while mid_raw == TRACKER_BLACK:
+        while mid_raw == 0:
             if direction == "left":
                 self.motorL.Reverse(speed)
                 self.motorR.Forward(speed)
@@ -93,7 +119,7 @@ class Robot:
 
         edge_raw = read_tracker(edge)
         while edge_raw == TRACKER_WHITE:
-            self.follow_line()
+            self.follow_line_forward_step()
             edge_raw = read_tracker(edge)
         self.heading = (self.heading + heading_delta) % 4
 
@@ -128,13 +154,15 @@ class Robot:
 
         self.heading = (self.heading + 2) % 4
 
-    def follow_line_for(self, duration_ms, reverse=False):
-        step = self.follow_line_reverse if reverse else self.follow_line
+    def follow_line_for(self, duration_ms, reverse=False, stop_motor = False):
+        step = self.follow_line_reverse_step if reverse else self.follow_line_forward_step
         time_start = time.ticks_ms()
         elapsed_ms = time.ticks_diff(time.ticks_ms(), time_start)
         while elapsed_ms < duration_ms:
             step()
             elapsed_ms = time.ticks_diff(time.ticks_ms(), time_start)
+        if stop_motor:
+            self.brake_motor
         if self.debug:
             print({
                 "state": "follow_line_for", "reverse": reverse,
@@ -151,7 +179,7 @@ class Robot:
 
         raw = read_tracker(edge)
         while raw == TRACKER_BLACK:
-            self.follow_line()
+            self.follow_line_forward_step()
             raw = read_tracker(edge)
         if self.debug:
             print({
@@ -159,7 +187,11 @@ class Robot:
                 "edge_raw": raw, "edge_exit_level": TRACKER_WHITE,
             })
 
-    def follow_line_until_junction(self, side, stop_motor=False, skip=()):
+    def follow_line_until_junction(self, side, stop_motor=False, skip=(), reverse = False):
+        if reverse:
+            step = self.follow_line_reverse_step
+        else:
+            step = self.follow_line_forward_step
         junctions = tuple(skip) + (side,)
         for index, junction_side in enumerate(junctions):
             if junction_side == "left":
@@ -180,16 +212,96 @@ class Robot:
                     consecutive = 0
 
                 if consecutive < 3:
-                    self.follow_line()
+                    self.follow_line_forward_step()
 
             if index < len(junctions) - 1:
                 if junction_side == "both":
                     while on_white(self.edgeL) or on_white(self.edgeR):
-                        self.follow_line()
+                        step()
                 else:
                     while on_white(sensor):
-                        self.follow_line()
+                        step()
 
         if stop_motor:
-            self.motorL.off()
-            self.motorR.off()
+            self.brake_motor()
+
+    def brake_motor(self):
+        self.motorL.off()
+        self.motorR.off()
+
+    def pickup(self):
+        self.brake_motor()
+        if not (self.servo_state[0] == "idle" and self.servo_state[1] == "open"):
+            self.servo_lift.set_angle(SER_LIFT_IDLE)
+            self.servo_clamp.set_angle(SER_CLMP_OPEN)
+            time.sleep(SER_WAIT_T)
+
+        self.servo_clamp.set_angle(SER_CLMP_CLOSE)
+        time.sleep(SER_WAIT_T)
+        self.servo_lift.set_angle(SER_LIFT_UP)
+        time.sleep(SER_WAIT_T)
+        self.servo_state = ["up", "close"]
+
+    def putdown(self):
+        self.brake_motor()
+        if not (self.servo_state[0] == "up" and self.servo_state[1] == "close"):
+            print("nothing picked up")
+            return
+
+        self.servo_lift.set_angle(SER_LIFT_DOWN)
+        time.sleep(SER_WAIT_T)
+        self.servo_clamp.set_angle(SER_CLMP_OPEN)
+        time.sleep(SER_WAIT_T)
+        self.servo_lift.set_angle(SER_LIFT_IDLE)
+        time.sleep(SER_WAIT_T)
+        self.servo_state = ["idle", "open"]
+
+    def search_rack(self, side:str, rack_n:int, approach_t:int, found_dist_thresh:int) -> int:
+        # assuming before first junction of rack area
+        found = False
+        current_junction = 0
+        if side == "right":
+            turn_in = self.rotate_right
+            turn_out = self.rotate_left
+        elif side == "left":
+            turn_in = self.rotate_left
+            turn_out = self.rotate_right
+        else:
+            raise ValueError(f"The racks are at {side} side? (expect left/right)")
+        
+        while not found and current_junction < rack_n:
+            self.follow_line_until_junction(side=side, stop_motor=True)
+            turn_in()
+            self.follow_line_for(approach_t, stop_motor=True)
+            distance_reading = self.read_distance(2000)
+            if distance_reading <= found_dist_thresh:
+                return current_junction
+            self.follow_line_until_junction(side=side, stop_motor=True, reverse=True)
+            if current_junction == rack_n - 1:
+                turn_in()
+                return -1
+            else:
+                turn_out()
+                current_junction += 1
+        return -1
+
+    def read_distance(self, t_window:int):
+        total = 0
+        readings = 0
+        self.dist_sensor.start()
+        start_time = time.ticks_ms()
+        try:
+            while True:
+                total += self.dist_sensor.read() # type: ignore
+                readings += 1
+                if time.ticks_diff(time.ticks_ms(), start_time) >= t_window:
+                    break
+        finally:
+            self.dist_sensor.stop()
+
+        return total / readings
+
+    def identify_box(self):
+        return 1
+
+

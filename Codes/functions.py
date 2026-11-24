@@ -15,21 +15,6 @@ TRACKER_WHITE = 1
 def make_trackers():
     return tuple(Pin(pin, Pin.IN, Pin.PULL_UP) for pin in (LT1, LT2, LT3, LT4))
 
-
-# Read the tracker level with optional diagnostics.
-def read_tracker(tracker, diagnostics=False):
-    raw = tracker.value()
-    if diagnostics:
-        return {
-            "raw_level": raw,
-            "black_level": TRACKER_BLACK,
-            "white_level": TRACKER_WHITE,
-            "on_black": raw == TRACKER_BLACK,
-            "on_white": raw == TRACKER_WHITE,
-        }
-    return raw
-
-
 # Check whether the tracker sees black.
 def on_black(tracker):
     return tracker.value() == TRACKER_BLACK
