@@ -228,10 +228,12 @@ def grabTest(motorL, motorR, midL, midR, edgeL, edgeR,
         robot.follow_line_until_junction("right", stop_motor=True)
         print("reached first junction after picking")
         robot.rotate_right()
-        robot.follow_line_until_junction("right", skip=(("right",) * search_result))
-        robot.follow_line_until_junction("right", stop_motor=True)
+        preceding_racks_and_first_bay = ("right",) * (search_result + 1)
+        robot.follow_line_until_junction(
+            "right", stop_motor=True, skip=preceding_racks_and_first_bay,
+        )
         print("saw loading bay")
-        robot.rotate_right
+        robot.rotate_right()
         robot.follow_line_until_junction("both", stop_motor=True)
         print("unloading")
         robot.putdown()
@@ -243,8 +245,5 @@ def grabTest(motorL, motorR, midL, midR, edgeL, edgeR,
         robot.rotate_right()
         robot.follow_line_for(2000)
 
-    robot.follow_line_until_junction("both")
-    robot.follow_line_until_junction("right", stop_motor=True)
+    robot.follow_line_until_junction("right", stop_motor=True, skip=("both",))
     print("test completed")
-
-    

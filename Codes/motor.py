@@ -9,21 +9,24 @@ class Servo:
     MIN_DUTY = 1638 # 0°
     MID_DUTY = 4915 # 135°
     MAX_DUTY = 8192 # 270°
-    
+
     def __init__(self, ServoPin):
+        if isinstance(ServoPin, int):
+            ServoPin = Pin(ServoPin)
         self.servo = PWM(ServoPin)
         self.servo.freq(50)  # 50 Hz for servo
- 
-    # Convert angle (0–270) to duty
-    def set_angle(self, angle):
-       # Clamp angle
-       if angle < 0:
-           angle = 0
-       if angle > 270:
-           angle = 270
- 
-       duty = int(Servo.MIN_DUTY + (angle / 270) * (Servo.MAX_DUTY - Servo.MIN_DUTY))
-       self.servo.duty_u16(duty)
+
+    def set_angle(self, angle, *, diagnostics=False):
+        requested_angle = angle
+        angle = min(max(angle, 0), 270)
+        duty = int(self.MIN_DUTY + (angle / 270) * (self.MAX_DUTY - self.MIN_DUTY))
+        self.servo.duty_u16(duty)
+        if diagnostics:
+            return {
+                "requested_angle_deg": requested_angle,
+                "commanded_angle_deg": angle,
+                "duty_u16": duty,
+            }
 
     def pinch(self):
         self.set_angle(240)
