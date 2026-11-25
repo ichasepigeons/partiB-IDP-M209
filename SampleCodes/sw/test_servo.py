@@ -40,24 +40,22 @@ class Servo:
 
 
 # Test Code
-servo1 = Servo(Pin(15)) # Connected to Servo 1
-servo2 = Servo(Pin(13))
+servo13 = Servo(Pin(13)) # Connected to Servo 1
+servo15 = Servo(Pin(15)) # Connected to Servo 2
   
 def test_positions():
    while True:
-       servo2.set_angle(40)
+       servo13.set_angle(0)
+       print("Servo 13: 0")
        time.sleep(2)
-
-       servo1.set_angle(240)
+       servo15.set_angle(0)
+       print("Servo 15: 0")
        time.sleep(2)
-
-       servo2.set_angle(80)
+       servo13.set_angle(90)
+       print("Servo 13: 90")
        time.sleep(2)
-
-       servo2.set_angle(0)
-       time.sleep(2)
-
-       servo1.set_angle(270)
+       servo15.set_angle(90)
+       print("Servo 15: 90")
        time.sleep(2)
 
  # Run test

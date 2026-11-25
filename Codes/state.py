@@ -1,7 +1,7 @@
 import time
 from robot import EAST, Robot
 
-
+'''
 def lineTest(motorL, motorR, midL, midR, edgeL, edgeR,
              servo_clamp, servo_lift, dist_sensor,
              initial_heading=EAST, debug=False):
@@ -93,6 +93,8 @@ def lineTest(motorL, motorR, midL, midR, edgeL, edgeR,
     # Reached L turn again
     robot.rotate_right()
     robot.follow_line_for(2000)
+'''
+
 
 """
     rotate_right(motorL, motorR, midL, midR, edgeL, edgeR, heading)
@@ -167,7 +169,6 @@ def checkBoxes(motorL, motorR, midL, midR, edgeL, edgeR):
     robot.follow_line_for(1000)
     robot.follow_line_until_edge("right")
     # Back to start pos
-"""
 
 def grabTest(motorL, motorR, midL, midR, edgeL, edgeR,
              servo_clamp, servo_lift, dist_sensor,
@@ -246,3 +247,4 @@ def grabTest(motorL, motorR, midL, midR, edgeL, edgeR,
 
     robot.follow_line_until_junction("right", stop_motor=True, skip=("both",))
     print("test completed")
+"""
