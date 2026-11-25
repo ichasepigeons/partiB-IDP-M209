@@ -1,136 +1,129 @@
-
-from machine import ADC, Pin
+from machine import ADC, Pin, Timer
 from time import sleep_ms
-
-# ==============================
-# Configuration
-# ==============================
 
 # Example only. Verify ADC pin on PicoBot.
 SENSOR_PIN = 26
 
-# Assumed ADC full-scale/reference voltage
 VREF = 3.3
-
-# Detection thresholds, in volts
 THRESHOLD_ON = 0.2
 THRESHOLD_OFF = 0.2
 
-# Sampling
 SAMPLES = 9
 SAMPLE_DELAY_MS = 3
 LOOP_DELAY_MS = 10
 
-R_led_pin = 28  # Pin 28 = GP28 (labelled 34 on the jumper)
-Rled = Pin(R_led_pin, Pin.OUT)
-
-G_led_pin = 27
-Gled = Pin(G_led_pin, Pin.OUT)
-
-
-sensor = ADC(Pin(SENSOR_PIN))
-
-# Convert threshold voltages to ADC counts
-ON_COUNTS = int(THRESHOLD_ON / VREF * 65535)
-OFF_COUNTS = int(THRESHOLD_OFF / VREF * 65535)
+LED_PINS = {
+    "POSITIVE": 28,
+    "NEGATIVE": 27,
+    "NO_MAGNET": 22,
+}
+BLINK_FREQ_HZ = 2
 
 
-# ==============================
-# ADC sampling and filtering
-# ==============================
+class HallSensor:
+    def __init__(
+        self,
+        pin=SENSOR_PIN,
+        *,
+        vref=VREF,
+        threshold_on=THRESHOLD_ON,
+        threshold_off=THRESHOLD_OFF,
+        samples=SAMPLES,
+        sample_delay_ms=SAMPLE_DELAY_MS,
+    ):
+        self.adc = ADC(Pin(pin))
+        self.vref = vref
+        self.on_counts = int(threshold_on / vref * 65535)
+        self.off_counts = int(threshold_off / vref * 65535)
+        self.samples = samples
+        self.sample_delay_ms = sample_delay_ms
+        self.baseline = None
+        self.state = "NO_MAGNET"
 
-def read_filtered():
-    values = []
+    def read_filtered(self):
+        values = []
+        for _ in range(self.samples):
+            values.append(self.adc.read_u16())
+            sleep_ms(self.sample_delay_ms)
 
-    for _ in range(SAMPLES):
-        values.append(sensor.read_u16())
-        sleep_ms(SAMPLE_DELAY_MS)
+        values.sort()
+        return values[len(values) // 2]
 
-    values.sort()
+    def calibrate(self):
+        print("Remove magnets from sensor.")
+        sleep_ms(2000)
 
-    # Median filter
-    return values[len(values) // 2]
+        readings = [self.read_filtered() for _ in range(30)]
+        self.baseline = sum(readings) / len(readings)
+        self.state = "NO_MAGNET"
 
+        print("Baseline ADC:", self.baseline)
+        print("Calibration complete.")
+        return self.baseline
 
-# ==============================
-# Zero-field calibration
-# ==============================
-
-def calibrate():
-    print("Remove magnets from sensor.")
-    sleep_ms(2000)
-
-    readings = []
-
-    for _ in range(30):
-        readings.append(read_filtered())
-
-    baseline = sum(readings) / len(readings)
-
-    print("Baseline ADC:", baseline)
-    print("Calibration complete.")
-
-    return baseline
-
-
-# ==============================
-# Magnetic field detection
-# ==============================
-
-baseline = calibrate()
-state = "NO_MAGNET"
-
-def classify_magnet(delta, previous_state):
-    # If a field is already detected,
-    # use a lower release threshold.
-    if previous_state == "POSITIVE":
-        if delta > OFF_COUNTS:
+    def _classify(self, delta):
+        if self.state == "POSITIVE" and delta > self.off_counts:
             return "POSITIVE"
-
-    elif previous_state == "NEGATIVE":
-        if delta < -OFF_COUNTS:
+        if self.state == "NEGATIVE" and delta < -self.off_counts:
             return "NEGATIVE"
+        if delta > self.on_counts:
+            return "POSITIVE"
+        if delta < -self.on_counts:
+            return "NEGATIVE"
+        return "NO_MAGNET"
 
-    # Enter a new detected state
-    if delta > ON_COUNTS:
-        return "POSITIVE"
+    def read(self):
+        if self.baseline is None:
+            raise RuntimeError("calibrate() must be called before read()")
 
-    elif delta < -ON_COUNTS:
-        return "NEGATIVE"
+        raw = self.read_filtered()
+        delta = raw - self.baseline
+        self.state = self._classify(delta)
+        return raw, delta, self.state
 
-    return "NO_MAGNET"
 
+def main():
+    sensor = HallSensor()
+    sensor.calibrate()
 
-# ==============================
-# Main loop
-# ==============================
+    leds = {state: Pin(pin, Pin.OUT) for state, pin in LED_PINS.items()}
+    previous_state = sensor.state
 
-while True:
-    raw = read_filtered()
+    def blink_active_led(timer):
+        active_led = leds[sensor.state]
+        for led in leds.values():
+            if led is not active_led:
+                led.value(0)
+        active_led.value(not active_led.value())
 
-    delta = raw - baseline
-    voltage = raw / 65535 * VREF
-    delta_voltage = delta / 65535 * VREF
-
-    new_state = classify_magnet(delta, state)
-
-    if new_state != state:
-        state = new_state
-        print("STATE CHANGED:", state)
-    if state == "POSITIVE":
-        Rled.value(1)
-        Gled.value(0)
-    elif state == "NEGATIVE":
-        Rled.value(0)
-        Gled.value(1)
-    else:
-        Rled.value(0)
-        Gled.value(0)
-
-    print(
-        "Voltage:", round(voltage, 3),
-        "Delta:", round(delta_voltage, 3),
-        "State:", state
+    blink_timer = Timer()
+    blink_timer.init(
+        freq=BLINK_FREQ_HZ,
+        mode=Timer.PERIODIC,
+        callback=blink_active_led,
     )
 
-    sleep_ms(LOOP_DELAY_MS)
+    try:
+        while True:
+            raw, delta, state = sensor.read()
+            voltage = raw / 65535 * sensor.vref
+            delta_voltage = delta / 65535 * sensor.vref
+
+            if state != previous_state:
+                print("STATE CHANGED:", state)
+                previous_state = state
+
+            print(
+                "Voltage:", round(voltage, 3),
+                "Delta:", round(delta_voltage, 3),
+                "State:", state,
+            )
+            sleep_ms(LOOP_DELAY_MS)
+    finally:
+        blink_timer.deinit()
+        for led in leds.values():
+            led.value(0)
+
+
+if __name__ == "__main__":
+    main()
