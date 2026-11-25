@@ -13,10 +13,10 @@ MOTOR3_PWM = 5
 MOTOR4_DIR = 7
 MOTOR4_PWM = 6
 
-MID_LEFT = 8 # Pin 11 on Pico 
-MID_RIGHT = 9 # Pin 12 on Pico
-EDGE_LEFT = 18 # Pin 24 on Pico
-EDGE_RIGHT = 19 # Pin 25 on Pico
+MID_LEFT = 16 # Pin 11 on Pico 
+MID_RIGHT = 19 # Pin 12 on Pico
+EDGE_LEFT = 17 # Pin 24 on Pico
+EDGE_RIGHT = 20 # Pin 25 on Pico
 
 SERVO1 = 15 # Lifter, labelled J35 on Pico
 SERVO2 = 13 # Pincher, labelled J36 on Pico
@@ -52,7 +52,7 @@ class Robot:
         self.midR = Pin(MID_RIGHT, Pin.IN, Pin.PULL_UP)
         self.edgeL = Pin(EDGE_LEFT, Pin.IN, Pin.PULL_UP)
         self.edgeR = Pin(EDGE_RIGHT, Pin.IN, Pin.PULL_UP)
-        self.distSensor = DistanceSensor(DISTANCE_SDA, DISTANCE_SCL, bus_id=DISTANCE_I2C_ID)
+        #self.distSensor = DistanceSensor(DISTANCE_SDA, DISTANCE_SCL, bus_id=DISTANCE_I2C_ID)
         self.heading = initial_heading
 
     def _follow_line_step(self, speed, k_p):
@@ -122,6 +122,12 @@ class Robot:
 
         self.heading = (self.heading + 2) % 4
 
+    def turn(self, side): # Useful when argument for side is a variable
+        if side == 1:
+            self.turn_right()
+        elif side == -1:
+            self.turn_left()
+
     def follow_line_for(self, duration_ms, brake=False):
         time_start = time.ticks_ms()
         while time.ticks_diff(time.ticks_ms(), time_start) < duration_ms:
@@ -130,15 +136,18 @@ class Robot:
             self.motorL.off()
             self.motorR.off()
 
-    def follow_line_until_edge(self, side):
-        if side == "left":
+    def follow_line_until_edge(self, side): #-1 for left, 1 for right, 0 for either
+        if side == -1:
             while self.edgeL.value() == 0:
                 self._follow_line_step(FORWARD_SPEED, 0.3 * FORWARD_SPEED)
-        elif side == "right":
+        elif side == 1:
             while self.edgeR.value() == 0:
                 self._follow_line_step(FORWARD_SPEED, 0.3 * FORWARD_SPEED)
+        elif side == 0:
+            while self.edgeL.value() == 0 and self.edgeR.value() == 0:
+                self._follow_line_step(FORWARD_SPEED, 0.3 * FORWARD_SPEED)
         else:
-            raise ValueError("side must be 'left' or 'right'")
+            raise ValueError("-1 for left, 1 for right, 0 for either")
 
     def follow_line_until_end(self):
         while self.midL.value() == 1 or self.midR.value() == 1:
@@ -155,7 +164,6 @@ class Robot:
                 raise ValueError("side must be 'left', 'right', or 'both'")
 
             consecutive = 0
-            right_raw = None
             while consecutive < 3:
                 if junction_side == "both":
                     detected = self.edgeL.value() and self.edgeR.value()
@@ -185,58 +193,150 @@ class Robot:
         self.motorL.off()
         self.motorR.off()
 
+    def reverse_for(self, duration_ms, brake=False):
+        time_start = time.ticks_ms()
+        while time.ticks_diff(time.ticks_ms(), time_start) < duration_ms:
+                self.motorL.Reverse(REVERSE_SPEED)
+                self.motorR.Reverse(REVERSE_SPEED)
+        if brake:
+            self.motorL.off()
+            self.motorR.off()
+
+    def reverse_until_junction(self, brake=False): # No argument necessary, either side works
+        while self.edgeL.value() == 0 and self.edgeR.value() == 0:
+            self.motorL.Reverse(REVERSE_SPEED)
+            self.motorR.Reverse(REVERSE_SPEED)
+        if brake:
+            self.motorL.off()
+            self.motorR.off()
+
+    ######### BE VERY CAREFUL: SERVO FUNCTIONS BELOW #########
     def pickup(self, on_rack=True):
         self.brake()
         if on_rack:
-            self.lifter.set_angle(30)
+            self.lifter.set_angle(5)
+            print("Lifter at 0deg")
         else:
-            self.lifter.set_angle(0)
+            self.lifter.set_angle(5)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
-        self.pincher.set_angle(0)
+        self.pincher.set_angle(10)
+        print("Pincher at 10deg")
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
-        self.lifter.set_angle(40)
+        self.lifter.set_angle(77)
+        print("Lifter at 60deg")
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
     def putdown(self):
         self.brake()
 
-        self.lifter.set_angle(0)
+        self.lifter.set_angle(5)
+        print("Lifter at 10deg")
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
-        self.pincher.set_angle(30)
+        self.pincher.set_angle(35)
+        print("Pincher at 35deg")
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
-        self.lifter.set_angle(80)
+        self.lifter.set_angle(77)
+        print("Pincher at 35deg")
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
-    def search_rack(self, side: str, rack_n: int, approach_t: int, found_dist_thresh: int) -> int:
+    def idle(self):
+        self.pincher.set_angle(35)
+        self.lifter.set_angle(77)
+        print("Pincher & Lifter at 35deg")
+
+    ######### BE VERY CAREFUL: SERVO FUNCTIONS ABOVE #########
+
+
+    def search_rack(self, side: int, approach_t: int) -> int:
         # assuming before first junction of rack area
-        if side == "right":
+        if side == 1:
             turn_in = self.turn_right
             turn_out = self.turn_left
-        elif side == "left":
+        elif side == -1:
             turn_in = self.turn_right
             turn_out = self.turn_left
         else:
-            raise ValueError(f"The racks are at {side} side? (expect left/right)")
+            raise ValueError(f"The racks are at {side} side? (expect 1/-1)")
 
-        for current_junction in range(rack_n):
-            self.follow_line_until_junction(side=side, brake=True)
+        found = 0 
+        rack = 0
+        self.idle()
+        while rack < 6 and found == 0:
             turn_in()
-            self.follow_line_for(approach_t, brake=True)
-            distance_mm = self.read_distance(2000)
-            found = distance_mm <= found_dist_thresh
-            if found:
-                return current_junction
+            self.follow_line_until_end()
+
+            '''
+            if hallSensor.read() == north:
+                found = 1
+            elif hallSensor.read() == south:
+                found = -1
+            else:
+                found = 0
+            '''
+            if found != 0:
+                self.reverse_for(200)
+                self.pickup()
+
+            self.reverse_for(750)
             self.turn_around()
-            self.follow_line_until_junction("both")
-            if current_junction == rack_n - 1:
+            self.follow_line_until_junction(side)
+            if found != 0 or rack == 6:
                 turn_out()
             else:
                 turn_in()
-        return -1
+                self.follow_line_until_junction(side)
+                rack += 1
+
+        self.follow_line_for(150)
+        while rack > 0:
+            self.follow_line_until_junction(-side)
+            self.follow_line_for(300)
+            rack -= 1
+            print(f"Currently at rack {rack}")
+
+        return found
+
+    def deliver_box(self, start_pos, polarity): # +1 for north bay/pole, -1 for south, 0 for upper floor
+        if start_pos == polarity:
+            self.follow_line_until_edge(-polarity) # ie Left if North, Right if South
+            self.turn(-polarity)
+            self.follow_line_for(500)
+            self.follow_line_until_edge(0) 
+            self.reverse_for(200) # Tweak this offset from bay
+            self.putdown()
+            self.reverse_until_junction()
+            self.turn(polarity)
+
+            self.follow_line_for(500)
+            self.follow_line_until_edge(-polarity) # Ignore second bay
+            self.follow_line_for(500)
+
+            self.follow_line_until_edge(-polarity)
+            self.turn(-polarity)
+            self.follow_line_for(1000)
+            self.follow_line_until_edge(0)
+            self.follow_line_for(300)
+            self.follow_line_until_edge(-polarity)
+            self.turn(-polarity)
+            # Back to start pos, facing NORTH
+        
+        if start_pos != polarity:
+            for i in range(2): 
+                self.follow_line_until_edge(polarity)
+                self.follow_line_for(400)
+            self.turn(polarity)
+            self.follow_line_for(1000)
+            for i in range(2):
+                self.follow_line_until_edge(polarity)
+                self.follow_line_for(400)
+
+
+
+
 
     def read_distance(self, t_window: int): # Returns average distance over time t_window in mm
         total = 0
