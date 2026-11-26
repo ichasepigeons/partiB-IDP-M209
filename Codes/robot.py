@@ -13,10 +13,10 @@ MOTOR3_PWM = 5
 MOTOR4_DIR = 7
 MOTOR4_PWM = 6
 
-MID_LEFT = 16 # Pin 11 on Pico 
-MID_RIGHT = 19 # Pin 12 on Pico
-EDGE_LEFT = 17 # Pin 24 on Pico
-EDGE_RIGHT = 20 # Pin 25 on Pico
+MID_LEFT = 19 
+MID_RIGHT = 16 
+EDGE_LEFT =  20 
+EDGE_RIGHT = 17 
 
 SERVO1 = 15 # Lifter, labelled J35 on Pico
 SERVO2 = 13 # Pincher, labelled J36 on Pico
@@ -71,6 +71,7 @@ class Robot:
     def _follow_line_step(self, speed, k_p):
 
         u = k_p * (self.midL.value() - self.midR.value())
+        print(u)
 
         self.motorL.Forward(speed - u)
         self.motorR.Forward(speed + u)
@@ -265,7 +266,7 @@ class Robot:
     ######### BE VERY CAREFUL: SERVO FUNCTIONS ABOVE #########
 
 
-    def search_rack(self, side: int, approach_t: int) -> int:
+    def search_rack(self, side: int) -> int:
         # assuming before first junction of rack area
         if side == 1:
             turn_in = self.turn_right
@@ -282,9 +283,10 @@ class Robot:
         while rack < 6 and found == 0:
             turn_in()
             print(f"Turning in to rack {rack}")
-            self.follow_line_until_end()
+            self.follow_line_for(1500)
 
-            found = self.hallSensor.read()
+            #found = self.hallSensor.read()
+            found = 1
 
             if found != 0:
                 self.reverse_for(200)
