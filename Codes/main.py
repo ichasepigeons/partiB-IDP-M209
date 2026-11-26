@@ -6,18 +6,10 @@ from machine import Pin
 
 def main(debug=False):
     robot = Robot(initial_heading=0)
-
     robot.brake()
-    time.sleep(2)
-    robot.pickup()
-    time.sleep(2)
-    robot.follow_line_for(500)
-    time.sleep(0.5)
-    robot.putdown()
-    time.sleep(2)
-    robot.reverse_for(1000)
-    time.sleep(1)
-    robot.brake()
+    robot.idle()
+    while True:
+        print(robot.hallSensor.read())
 
 if __name__ == "__main__":
     main()
