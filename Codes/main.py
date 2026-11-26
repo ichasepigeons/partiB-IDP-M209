@@ -52,9 +52,7 @@ def main():
     # print("starting")s
     # robot.grabTest(+1)
     # robot.brake()
-    robot.lifter.set_angle(40)
-    robot.pincher.set_angle(40)
-    robot.pincher.set_angle(10)
+    robot.grabTest(-1)
     while True:
         print(robot.hallSensor.read())
 

@@ -224,22 +224,36 @@ class Robot:
             self.motorR.off()
 
     ######### BE VERY CAREFUL: SERVO FUNCTIONS BELOW #########
+    def sniff(self, on_rack=True):
+        self.brake()
+        self.pincher.set_angle(10)
+        self.lifter.set_angle(35)
+        time.sleep(1)
+        result = self.hallSensor.read()
+        self.lifter.set_angle(40)
+        return result
+
+
     def pickup(self, on_rack=True):
         print("Picking up box")
         self.brake()
         if on_rack:
-            self.lifter.set_angle(5)
+            self.lifter.set_angle(40)
         else:
-            self.lifter.set_angle(5)
+            self.lifter.set_angle(40)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
         self.pincher.set_angle(10)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
+        self.lifter.set_angle(45)
+        time.sleep(SERVO_SETTLE_OFFSET / 1000)
+
+
         if on_rack:
             self.reverse_for(500)
 
-        self.lifter.set_angle(77)
+        self.lifter.set_angle(40)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
         print("Finished picking up box")
 
@@ -248,21 +262,21 @@ class Robot:
         print("Putting down box")
         self.brake()
 
-        self.lifter.set_angle(5)
+        self.lifter.set_angle(0)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
         self.pincher.set_angle(35)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
-        self.lifter.set_angle(77)
+        self.lifter.set_angle(40)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
         print("Finished putting down box")
 
 
     def idle(self):
         print("Moving servos to idle position")
-        self.pincher.set_angle(35)
-        self.lifter.set_angle(77)
+        self.pincher.set_angle(40)
+        self.lifter.set_angle(40)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
     ######### BE VERY CAREFUL: SERVO FUNCTIONS ABOVE #########
@@ -421,9 +435,13 @@ class Robot:
             self.follow_line_for(500)
         self.follow_line_until_edge(side)
         self.turn(side)
-        self.follow_line_for(1650) # CALIBRATE THIS
-        self.pickup(on_rack=True)
-        self.reverse_for(500)
+        self.follow_line_for(1500) # CALIBRATE THIS
+        polarity = self.sniff(on_rack=True)
+        if polarity == 1 or polarity == -1:
+            self.idle()
+            self.follow_line_for(350)
+            self.pickup(on_rack=True)
+        self.reverse_for(650)
         self.turn_around()
         self.follow_line_until_edge(0)
         self.turn(-side)
@@ -432,7 +450,7 @@ class Robot:
         self.turn(-side)
         self.follow_line_for(300)
         self.follow_line_until_edge(0)
-        self.reverse_for(500) # CALIBRATE THIS
+        self.reverse_for(1000) # CALIBRATE THIS
         self.putdown()
         self.reverse_for(500)
         self.reverse_until_junction()
@@ -447,6 +465,7 @@ class Robot:
         self.follow_line_for(1000)
         self.follow_line_until_edge(0)
         self.follow_line_for(750)
+        self.brake()
 
     def read_distance(self, t_window: int): # Returns average distance over time t_window in mm
         total = 0
