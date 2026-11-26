@@ -48,10 +48,15 @@ def reset_irq(pin):
 
 
 def main():
-    robot.brake()
-    print("starting")
-    robot.grabTest(+1)
-    robot.brake()
+    # robot.brake()
+    # print("starting")s
+    # robot.grabTest(+1)
+    # robot.brake()
+    robot.lifter.set_angle(40)
+    robot.pincher.set_angle(40)
+    robot.pincher.set_angle(10)
+    while True:
+        print(robot.hallSensor.read())
 
 
 if __name__ == "__main__":

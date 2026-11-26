@@ -436,6 +436,7 @@ class Robot:
         self.putdown()
         self.reverse_for(500)
         self.reverse_until_junction()
+        self.brake()
         self.idle()
         self.turn(side)
         self.follow_line_for(500)
