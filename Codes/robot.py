@@ -212,41 +212,42 @@ class Robot:
 
     ######### BE VERY CAREFUL: SERVO FUNCTIONS BELOW #########
     def pickup(self, on_rack=True):
+        print("Picking up box")
         self.brake()
         if on_rack:
             self.lifter.set_angle(5)
-            print("Lifter at 0deg")
         else:
             self.lifter.set_angle(5)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
         self.pincher.set_angle(10)
-        print("Pincher at 10deg")
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
         self.lifter.set_angle(77)
-        print("Lifter at 60deg")
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
+        print("Finished picking up box")
+
 
     def putdown(self):
+        print("Putting down box")
         self.brake()
 
         self.lifter.set_angle(5)
-        print("Lifter at 10deg")
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
         self.pincher.set_angle(35)
-        print("Pincher at 35deg")
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
         self.lifter.set_angle(77)
-        print("Pincher at 35deg")
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
+        print("Finished putting down box")
+
 
     def idle(self):
+        print("Moving servos to idle position")
         self.pincher.set_angle(35)
         self.lifter.set_angle(77)
-        print("Pincher & Lifter at 35deg")
+        time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
     ######### BE VERY CAREFUL: SERVO FUNCTIONS ABOVE #########
 
@@ -267,6 +268,7 @@ class Robot:
         self.idle()
         while rack < 6 and found == 0:
             turn_in()
+            print(f"Turning in to rack {rack}")
             self.follow_line_until_end()
 
             '''
@@ -280,6 +282,7 @@ class Robot:
             if found != 0:
                 self.reverse_for(200)
                 self.pickup()
+                print(f"Found magnet. Polarity: {found}")
 
             self.reverse_for(750)
             self.turn_around()
@@ -309,30 +312,96 @@ class Robot:
             self.reverse_for(200) # Tweak this offset from bay
             self.putdown()
             self.reverse_until_junction()
+            self.idle()
             self.turn(polarity)
 
             self.follow_line_for(500)
             self.follow_line_until_edge(-polarity) # Ignore second bay
             self.follow_line_for(500)
 
-            self.follow_line_until_edge(-polarity)
-            self.turn(-polarity)
-            self.follow_line_for(1000)
-            self.follow_line_until_edge(0)
-            self.follow_line_for(300)
-            self.follow_line_until_edge(-polarity)
-            self.turn(-polarity)
-            # Back to start pos, facing NORTH
-        
         if start_pos != polarity:
-            for i in range(2): 
+            for i in range(2): # Ignore 2 bays
                 self.follow_line_until_edge(polarity)
                 self.follow_line_for(400)
             self.turn(polarity)
             self.follow_line_for(1000)
-            for i in range(2):
+            for i in range(3): # Ignore starting box
                 self.follow_line_until_edge(polarity)
                 self.follow_line_for(400)
+
+            self.follow_line_until_edge(polarity)
+            self.turn(polarity)
+            self.follow_line_for(1000)
+            
+            self.follow_line_until_edge(polarity)
+            self.turn(polarity)
+            self.follow_line_for(500)
+            self.follow_line_until_edge(0) 
+            self.reverse_for(200) # Tweak this offset from bay
+            self.putdown()
+            self.reverse_until_junction()
+            self.idle()
+            self.turn(polarity)
+            self.follow_line_for(1000)
+
+        if start_pos == 0:
+            self.follow_line_for(500)
+            self.follow_line_until_edge(0) # Until starting box
+            self.follow_line_for(250)
+            self.follow_line_until_edge(0)
+            self.turn(polarity)
+            self.follow_line_for(200)
+            self.follow_line_until_edge(0)
+            self.follow_line_for(1000) # Left starting box
+
+            self.follow_line_until_edge(polarity)
+            self.turn(polarity)
+            self.follow_line_for(1000)
+            
+            self.follow_line_until_edge(polarity)
+            self.turn(polarity)
+            self.follow_line_for(500)
+            self.follow_line_until_edge(0) 
+            self.reverse_for(200) # Tweak this offset from bay
+            self.putdown()
+            self.reverse_until_junction()
+            self.idle() 
+            self.turn(polarity)
+            self.follow_line_for(1000)
+
+        # Return to starting box either way    
+        self.follow_line_until_edge(-polarity)
+        self.turn(-polarity)
+        self.follow_line_for(1000)
+        self.follow_line_until_edge(0)
+        self.follow_line_for(300)
+        self.follow_line_until_edge(-polarity)
+        self.turn(-polarity)
+        # Back to start pos, facing NORTH
+
+    def go_to_rack(self, end_pos): # +1 for rack A, -1 for rack B, 0 for upper rack
+
+        if end_pos != 0:
+            self.idle()
+            self.turn(-end_pos)
+            self.follow_line_for(2000) # Left starting box
+
+            self.follow_line_until_edge(end_pos)
+            self.turn(end_pos)
+            self.follow_line_for(1000)
+            for i in range(2): # Ignore 2 bays
+                self.follow_line_until_edge(end_pos)
+                self.follow_line_for(400)
+            self.follow_line_until_edge(end_pos)
+            
+        elif end_pos == 0:
+            self.idle()
+            self.follow_line_until_edge()
+
+
+
+
+
 
 
 
