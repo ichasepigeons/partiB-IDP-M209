@@ -1,7 +1,17 @@
-from machine import I2C, Pin
-from utime import sleep
+from machine import I2C, Pin, ADC
+from utime import sleep, sleep_ms
 
 from libs.VL53L0X.VL53L0X import VL53L0X
+
+HALL_PIN = 26
+
+VREF = 3.3
+THRESHOLD_ON = 0.2
+THRESHOLD_OFF = 0.2
+
+SAMPLES = 9
+SAMPLE_DELAY_MS = 3
+LOOP_DELAY_MS = 10
 
 
 class DistanceSensor:
@@ -51,3 +61,66 @@ class DistanceSensor:
 
     def stop(self):
         self.sensor.stop()
+
+
+
+class HallSensor:
+    def __init__(
+        self,
+        pin=HALL_PIN,
+        *,
+        vref=VREF,
+        threshold_on=THRESHOLD_ON,
+        threshold_off=THRESHOLD_OFF,
+        samples=SAMPLES,
+        sample_delay_ms=SAMPLE_DELAY_MS,
+    ):
+        self.adc = ADC(Pin(pin))
+        self.vref = vref
+        self.on_counts = int(threshold_on / vref * 65535)
+        self.off_counts = int(threshold_off / vref * 65535)
+        self.samples = samples
+        self.sample_delay_ms = sample_delay_ms
+        self.baseline = None
+        self.state = 0
+
+    def read_filtered(self):
+        values = []
+        for _ in range(self.samples):
+            values.append(self.adc.read_u16())
+            sleep_ms(self.sample_delay_ms)
+
+        values.sort()
+        return values[len(values) // 2]
+
+    def calibrate(self):
+        print("Remove magnets from sensor.")
+        sleep_ms(2000)
+
+        readings = [self.read_filtered() for _ in range(30)]
+        self.baseline = sum(readings) / len(readings)
+        self.state = 0
+
+        print("Baseline ADC:", self.baseline)
+        print("Calibration complete.")
+        return self.baseline
+
+    def _classify(self, delta):
+        if self.state == 1 and delta > self.off_counts:
+            return 1
+        if self.state == -1 and delta < -self.off_counts:
+            return -1
+        if delta > self.on_counts:
+            return 1
+        if delta < -self.on_counts:
+            return -1
+        return 0
+
+    def read(self):
+        if self.baseline is None:
+            raise RuntimeError("calibrate() must be called before read()")
+
+        raw = self.read_filtered()
+        delta = raw - self.baseline
+        self.state = self._classify(delta)
+        return self.state
