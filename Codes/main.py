@@ -24,25 +24,14 @@ def main(pin):
     if not button_press_ready():
         return
 
-    button.irq(trigger=Pin.IRQ_RISING, handler=terminate)
-
     robot.brake()
     robot.grabTest(+1)
     robot.brake()
 
 
-def terminate(pin):
-    global robot
-    if not button_press_ready():
-        return
-
-    button.irq(trigger=Pin.IRQ_RISING, handler=main)
-    robot.brake()
-
-
 if __name__ == "__main__":
     button = Pin(BUTTON_PIN, Pin.IN, Pin.PULL_DOWN)
-    button.irq(trigger=Pin.IRQ_RISING, handler=main)
+    button.irq(trigger=Pin.IRQ_RISING, handler=main, hard=True)
 
     while True:
         time.sleep(1)
