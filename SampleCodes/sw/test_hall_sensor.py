@@ -7,7 +7,7 @@ from time import sleep_ms
 # ==============================
 
 # Example only. Verify ADC pin on PicoBot.
-SENSOR_PIN = 26
+SENSOR_PIN = 28
 
 # Assumed ADC full-scale/reference voltage
 VREF = 3.3
