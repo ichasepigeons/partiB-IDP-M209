@@ -25,10 +25,9 @@ def main(pin):
         return
 
     button.irq(trigger=Pin.IRQ_RISING, handler=terminate)
-    
-    robot.follow_line_until_edge(1)
-    robot.turn_right()
-    robot.follow_line_for(500)
+
+    robot.brake()
+    robot.grabTest(+1)
     robot.brake()
 
 
