@@ -13,10 +13,10 @@ MOTOR3_PWM = 5
 MOTOR4_DIR = 7
 MOTOR4_PWM = 6
 
-MID_LEFT = 19 
-MID_RIGHT = 16 
-EDGE_LEFT =  20 
-EDGE_RIGHT = 17 
+MID_LEFT = 16 
+MID_RIGHT = 19 
+EDGE_LEFT =  17 
+EDGE_RIGHT = 20 
 
 SERVO1 = 15 # Lifter, labelled J35 on Pico
 SERVO2 = 13 # Pincher, labelled J36 on Pico
@@ -71,7 +71,6 @@ class Robot:
     def _follow_line_step(self, speed, k_p):
 
         u = k_p * (self.midL.value() - self.midR.value())
-        print(u)
 
         self.motorL.Forward(speed - u)
         self.motorR.Forward(speed + u)
@@ -103,16 +102,16 @@ class Robot:
         while self.midL.value() == 1 or self.midR.value() == 1:
             self.motorL.Forward(ROTATION_SPEED)
             self.motorR.Reverse(ROTATION_SPEED)
-
+        print("All sensors black")    
         while self.midL.value() == 0:
             self.motorL.Forward(ROTATION_SPEED)
             self.motorR.Reverse(ROTATION_SPEED)
-
+        print("Mid left on white")
         time_start = time.ticks_ms()
         while time.ticks_diff(time.ticks_ms(), time_start) < ROTATION_ANGULAR_OFFSET:
             self.motorL.Forward(ROTATION_SPEED)
             self.motorR.Reverse(ROTATION_SPEED)
-
+        print("Rotation complete")    
         while self.edgeR.value() == 1:
             self._follow_line_step(ROTATION_SPEED, 0.3 * ROTATION_SPEED)
 
@@ -408,14 +407,41 @@ class Robot:
             self.follow_line_for(2000)
             self.follow_line_until_edge(0)
 
-
-
-
-
-
-
-
-
+    def grabTest(self, side): # Start facing towards correct direction
+        self.idle()
+        self.follow_line_for(2000)
+        self.follow_line_until_edge(side)
+        self.turn(side)
+        self.follow_line_for(500)
+        for i in range(2):
+            self.follow_line_until_edge(side)
+            self.follow_line_for(500)
+        self.follow_line_until_edge(side)
+        self.turn(side)
+        self.follow_line_for(1500) # CALIBRATE THIS
+        self.pickup(on_rack=True)
+        self.reverse_for(500)
+        self.turn_around()
+        self.follow_line_until_edge(0)
+        self.turn(-side)
+        self.follow_line_for(500)
+        self.follow_line_until_edge(-side)
+        self.turn(-side)
+        self.follow_line_for(300)
+        self.follow_line_until_edge(0)
+        self.reverse_for(200) # CALIBRATE THIS
+        self.putdown()
+        self.reverse_until_junction()
+        self.idle()
+        self.turn(side)
+        self.follow_line_for(500)
+        self.follow_line_until_edge(-side)
+        self.follow_line_for(500)
+        self.follow_line_until_edge(-side)
+        self.turn(-side)
+        self.follow_line_for(1000)
+        self.follow_line_until_edge(0)
+        self.follow_line_for(750)
 
     def read_distance(self, t_window: int): # Returns average distance over time t_window in mm
         total = 0
