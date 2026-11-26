@@ -236,6 +236,9 @@ class Robot:
         self.pincher.set_angle(10)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
+        if on_rack:
+            self.reverse_for(500)
+
         self.lifter.set_angle(77)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
         print("Finished picking up box")
@@ -418,7 +421,7 @@ class Robot:
             self.follow_line_for(500)
         self.follow_line_until_edge(side)
         self.turn(side)
-        self.follow_line_for(1500) # CALIBRATE THIS
+        self.follow_line_for(1650) # CALIBRATE THIS
         self.pickup(on_rack=True)
         self.reverse_for(500)
         self.turn_around()
@@ -429,8 +432,9 @@ class Robot:
         self.turn(-side)
         self.follow_line_for(300)
         self.follow_line_until_edge(0)
-        self.reverse_for(200) # CALIBRATE THIS
+        self.reverse_for(500) # CALIBRATE THIS
         self.putdown()
+        self.reverse_for(500)
         self.reverse_until_junction()
         self.idle()
         self.turn(side)
