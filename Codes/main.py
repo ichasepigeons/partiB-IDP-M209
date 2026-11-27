@@ -4,7 +4,7 @@ import time
 import machine
 from machine import Pin, Timer
 
-BUTTON_PIN = 8
+BUTTON_PIN = 11
 LED_PIN = 22
 DEBOUNCE_MS = 50
 
@@ -52,10 +52,12 @@ def main():
     # print("starting")s
     # robot.grabTest(+1)
     # robot.brake()
-    robot.grabTest(-1)
-    while True:
-        print(robot.hallSensor.read())
-
+    side = 1
+    robot.brake()
+    robot.go_to_rack(side)
+    polarity = robot.search_rack(side)
+    robot.deliver_box(side, polarity)
+    robot.brake()
 
 if __name__ == "__main__":
     print("press to start")
