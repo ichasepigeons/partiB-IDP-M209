@@ -65,6 +65,9 @@ class Robot:
         self.distSensor = DistanceSensor(DISTANCE_SDA, DISTANCE_SCL, bus_id=DISTANCE_I2C_ID)
         self.hallSensor = HallSensor()
         self.heading = initial_heading
+        self.racks_cleared = [0,0,0,0] # Rack A bottom, Rack A top, Rack B top, Rack B bottom respectively. 1 = searched already
+        self.northFull = False # Keeps track of whether the first bay is full or not
+        self.southFull = False # 2nd bay not tracked since there are 2 boxes of each polarity
 
         self.hallSensor.calibrate()
 
@@ -294,7 +297,6 @@ class Robot:
                     
             polarity = self.sniff()
             print(polarity)
-            time.sleep(1)
             if polarity == 1 or polarity == -1:
                 self.idle()
                 self.slow_approach(target_dist=45)
@@ -323,26 +325,29 @@ class Robot:
 
         return polarity
 
-    def search_top_rack(self, reverse_order = False):
+    def search_top_rack(self):
         polarity = 0 
         rack = 0
+        found_side = 0
         while rack < 6 and polarity == 0:
             self.turn(1)
             print(f"Turning in to rack {rack}")
             self.idle()
             self.follow_line_for(600) # CALIBRATE THIS
+            self.brake()
+            time.sleep(0.3)
             print(f"DONE MOVING, Distance = {self.distSensor.read()}")
-            if self.distSensor.read() < 200: #type: ignore
+            if self.distSensor.read() < 200: #type: ignore CALIBRATE THIS
                 self.slow_approach(target_dist=130)
                 polarity = self.sniff(False)
                 print(polarity)
-                time.sleep(1)
                 if polarity == 1 or polarity == -1:
                     self.idle()
                     self.slow_approach(target_dist=45)
                     self.pickup(False)
+                    found_side = 1
 
-            self.reverse_for(650)
+            self.reverse_for(650) # Reverse sequence should be performed whether box is picked up or not
             self.brake()
             self.turn_around()
             self.follow_line_until_edge(1)
@@ -350,18 +355,20 @@ class Robot:
                 self.turn(-1)
                 break
 
-            self.follow_line_for(900) # CALIBRATE THIS TOO 
+            self.follow_line_for(700) # CALIBRATE THIS TOO 
             self.brake()
             self.idle()
-            if self.distSensor.read() < 200: #type: ignore
+            time.sleep(0.3)
+            print(f"DONE MOVING, Distance = {self.distSensor.read()}")
+            if self.distSensor.read() < 200: #type: ignore CALIBRATE THIS
                 self.slow_approach(target_dist=130)
                 polarity = self.sniff(False)
                 print(polarity)
-                time.sleep(1)
                 if polarity == 1 or polarity == -1:
                     self.idle()
                     self.slow_approach(target_dist=80)
                     self.pickup(False)
+                    found_side = -1
 
             self.reverse_for(650)
             self.brake()
@@ -384,7 +391,7 @@ class Robot:
             rack -= 1
             print(f"Currently at rack {rack}")
 
-        return polarity
+        return polarity, found_side
 
     def deposit_sequence(self):
         self.follow_line_for(300)
