@@ -631,7 +631,6 @@ class HallSensor:
 
 
 class LEDController:
-    """GPIO indicators. Set active_high=False for active-low optocoupler inputs."""
 
     def __init__(self, active_high=True):
         self._on = int(active_high)
