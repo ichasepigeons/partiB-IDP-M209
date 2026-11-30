@@ -629,6 +629,7 @@ class HallSensor:
         self.state = self._classify(delta)
         return self.state
 
+<<<<<<< HEAD
 
 class LEDController:
 
@@ -699,3 +700,22 @@ class LEDController:
             "active_level": self._on,
             "yellow_blinking": self._blinking,
         }
+=======
+class IRSensor:
+    def __init__(self, pin):
+        self.pin = Pin(pin, Pin.IN, Pin.PULL_UP)
+
+    def wait_light(self, timeout_ms=10000, min_edges=6):
+        # Square wave = repeated toggling; return 1 once min_edges transitions seen, 0 on timeout
+        last = self.pin.value()
+        edges = 0
+        start = time.ticks_ms()
+        while time.ticks_diff(time.ticks_ms(), start) < timeout_ms:
+            current = self.pin.value()
+            if current != last:
+                edges += 1
+                last = current
+                if edges >= min_edges:
+                    return 1
+        return 0
+>>>>>>> a7446ca (added IRsensor class)
