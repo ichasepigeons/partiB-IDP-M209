@@ -32,32 +32,30 @@ class Servo:
        # Clamp angle
        if angle < 0:
            angle = 0
-       if angle > 270:
-           angle = 270
+       if angle > 90:
+           angle = 90 #
  
        duty = int(Servo.MIN_DUTY + (angle / 270) * (Servo.MAX_DUTY - Servo.MIN_DUTY))
        self.servo.duty_u16(duty)
 
 
 # Test Code
-servo1 = Servo(Pin(15)) # Connected to Servo 1
-servo2 = Servo(Pin(13))
+servo13 = Servo(Pin(13)) # Connected to Servo 1
+servo15 = Servo(Pin(15)) # Connected to Servo 2
   
 def test_positions():
    while True:
-       servo2.set_angle(40)
+       servo13.set_angle(10)
+       print("Servo 13: 10")
        time.sleep(2)
-
-       servo1.set_angle(240)
+       servo15.set_angle(10)
+       print("Servo 15: 10")
        time.sleep(2)
-
-       servo2.set_angle(80)
+       servo13.set_angle(35)
+       print("Servo 13: 35")
        time.sleep(2)
-
-       servo2.set_angle(0)
-       time.sleep(2)
-
-       servo1.set_angle(270)
+       servo15.set_angle(35)
+       print("Servo 15: 35")
        time.sleep(2)
 
  # Run test

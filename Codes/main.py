@@ -1,69 +1,73 @@
-from motor import *
-from sensor import *
 from state import *
-from time import sleep
-from machine import Pin
+from robot import Robot
+import time
+import machine
+from machine import Pin, Timer
 
-MOTOR1_DIR = 0
-MOTOR1_PWM = 1
-MOTOR2_DIR = 3
-MOTOR2_PWM = 2
-MOTOR3_DIR = 4
-MOTOR3_PWM = 5
-MOTOR4_DIR = 7
-MOTOR4_PWM = 6
+BUTTON_PIN = 11
+LED_PIN = 22
+DEBOUNCE_MS = 50
 
-MID_LEFT = 8
-MID_RIGHT = 9
-EDGE_LEFT = 18
-EDGE_RIGHT = 19
-
-SERVO1 = 15
-SERVO2 = 13
-DISTANCE_I2C_ID = 1
-DISTANCE_SDA = 10
-DISTANCE_SCL = 11
+led = Pin(LED_PIN, Pin.OUT, value=0)
+led_timer = Timer()
 
 
-def main(debug=False):
-    motor1 = None
-    motor2 = None
-    stop_reason = "initialisation interrupted or failed"
+def led_blink(period_ms):
+    led_timer.init(period=period_ms, mode=Timer.PERIODIC, callback=lambda t: led.toggle())
 
-    try:
-        motor1 = Motor(dirPin=MOTOR3_DIR, PWMPin=MOTOR3_PWM)
-        motor2 = Motor(dirPin=MOTOR4_DIR, PWMPin=MOTOR4_PWM)
-        servo_lift = Servo(SERVO1)
-        servo_clamp = Servo(SERVO2)
-        distance_sensor = DistanceSensor(
-            DISTANCE_SDA, DISTANCE_SCL, bus_id=DISTANCE_I2C_ID, debug=debug,
-        )
 
-        mid_left = Pin(MID_LEFT, Pin.IN, Pin.PULL_UP)
-        mid_right = Pin(MID_RIGHT, Pin.IN, Pin.PULL_UP)
-        edge_left = Pin(EDGE_LEFT, Pin.IN, Pin.PULL_UP)
-        edge_right = Pin(EDGE_RIGHT, Pin.IN, Pin.PULL_UP)
+def led_off():
+    led_timer.deinit()
+    led.value(0)
 
-        sleep(3)
-        stop_reason = "grab test interrupted or failed"
-        grabTest(
-            motor1, motor2, mid_left, mid_right, edge_left, edge_right,
-            servo_clamp, servo_lift, distance_sensor, debug=debug,
-        )
-        stop_reason = "grab test completed"
 
-    finally:
-        try:
-            if motor1 is not None:
-                motor1.off()
-        finally:
-            try:
-                if motor2 is not None:
-                    motor2.off()
-            finally:
-                if debug:
-                    print({"state": "STOP", "reason": stop_reason})
+led_blink(100)  # Robot() calibrates the hall sensor
+robot = Robot(initial_heading=0)
+led_off()
+button = Pin(BUTTON_PIN, Pin.IN, Pin.PULL_UP)  # Button to GND: pressed = 0
 
+
+def wait_for_release():
+    while button.value() == 0:
+        time.sleep_ms(10)
+    time.sleep_ms(DEBOUNCE_MS)
+
+
+def wait_for_press():
+    wait_for_release() 
+    while button.value() == 1:
+        time.sleep_ms(10)
+    time.sleep_ms(DEBOUNCE_MS)
+
+
+def reset_irq(pin):
+    robot.brake() 
+    print("stopped")
+    time.sleep_ms(2000)
+    machine.reset() 
+
+
+def main():
+    # robot.brake()
+    # print("starting")s
+    # robot.grabTest(+1)
+    # robot.brake()
+    side = 1
+    robot.brake()
+    robot.go_to_rack(side)
+    polarity = robot.search_rack(side)
+    robot.deliver_box(side, polarity)
+    robot.brake()
 
 if __name__ == "__main__":
+    print("press to start")
+    led_blink(500)
+    wait_for_press()
+    led_off()
+    wait_for_release() 
+    button.irq(trigger=Pin.IRQ_FALLING, handler=reset_irq)
+
     main()
+
+    while True: 
+        time.sleep_ms(100)

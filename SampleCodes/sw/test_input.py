@@ -1,9 +1,15 @@
 from machine import Pin
 from utime import sleep
 
+MID_LEFT = 16 
+MID_RIGHT = 19 
+EDGE_LEFT =  17 
+EDGE_RIGHT = 20 
+
+
 def test_input_poll():
     "Simple poll of input"
-    input_pin = 18  # Pin 18 = GP18 (labelled 24 on the jumper)
+    input_pin = EDGE_RIGHT  # Pin 18 = GP18 (labelled 24 on the jumper)
     input = Pin(input_pin, Pin.IN, Pin.PULL_UP) # Think carefully whether you need pull up or pull down
 
     while True:

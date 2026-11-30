@@ -1,349 +1,615 @@
 import time
-from machine import Pin
+from machine import Pin, PWM, I2C, ADC
+from libs.VL53L0X.VL53L0X import VL53L0X
+
+
+### PIN NUMBERS
+MOTOR1_DIR = 0
+MOTOR1_PWM = 1
+MOTOR2_DIR = 3
+MOTOR2_PWM = 2
+MOTOR3_DIR = 4
+MOTOR3_PWM = 5
+MOTOR4_DIR = 7
+MOTOR4_PWM = 6
+
+MID_LEFT = 16 
+MID_RIGHT = 19 
+EDGE_LEFT =  17 
+EDGE_RIGHT = 20 
+
+SERVO1 = 15 # Lifter, labelled J35 on Pico
+SERVO2 = 13 # Pincher, labelled J36 on Pico
+
+DISTANCE_I2C_ID = 0
+DISTANCE_SDA = 8
+DISTANCE_SCL = 9
+
+HALL_PIN = 28
+
+VREF = 3.3
+THRESHOLD_ON = 0.2
+THRESHOLD_OFF = 0.2
+
+SAMPLES = 9
+SAMPLE_DELAY_MS = 3
+LOOP_DELAY_MS = 10
+###
+
+FORWARD_SPEED = 100
+REVERSE_SPEED = 50
+ROTATION_SPEED = 50
+
+ROTATION_ANGULAR_OFFSET = 100 # Time in miliseconds
+SERVO_SETTLE_OFFSET = 500 # Time in miliseconds
 
 NORTH = 0
 EAST = 1
 SOUTH = 2
 WEST = 3
 
-SER_LIFT_IDLE = 80
-SER_LIFT_UP = 80
-SER_LIFT_DOWN = 0
-SER_CLMP_OPEN = 270
-SER_CLMP_CLOSE = 240
-SERVO_SETTLE_MS = 500
-
-FORWARD_SPEED = 100
-REVERSE_SPEED = 50
-
 def read_tracker(tracker):
     raw = tracker.value()
     return raw
 
 class Robot:
-    def __init__(self, motorL:Motor, motorR:Motor, 
-                 midL:Pin, midR:Pin, edgeL:Pin, edgeR:Pin, 
-                 servo_clamp:Servo, servo_lift:Servo, 
-                 dist_sensor:int, #Placeholder
-                 initial_heading=EAST, debug=False) -> None:
-        self.motorL = motorL
-        self.motorR = motorR
-        self.servo_clamp = servo_clamp
-        self.servo_lift = servo_lift
-        self.midL = midL
-        self.midR = midR
-        self.edgeL = edgeL
-        self.edgeR = edgeR
-        self.dist_sensor = dist_sensor
+    def __init__(self, initial_heading=EAST):
+        self.motorL = Motor(dirPin=MOTOR3_DIR, PWMPin=MOTOR3_PWM)
+        self.motorR = Motor(dirPin=MOTOR4_DIR, PWMPin=MOTOR4_PWM)
+        self.lifter = Servo(SERVO1)
+        self.pincher = Servo(SERVO2)
+        self.midL = Pin(MID_LEFT, Pin.IN, Pin.PULL_UP)
+        self.midR = Pin(MID_RIGHT, Pin.IN, Pin.PULL_UP)
+        self.edgeL = Pin(EDGE_LEFT, Pin.IN, Pin.PULL_UP)
+        self.edgeR = Pin(EDGE_RIGHT, Pin.IN, Pin.PULL_UP)
+        self.distSensor = DistanceSensor(DISTANCE_SDA, DISTANCE_SCL, bus_id=DISTANCE_I2C_ID)
+        self.hallSensor = HallSensor()
         self.heading = initial_heading
-        self.debug = debug
-        self._set_servo(self.servo_lift, "lift", SER_LIFT_IDLE)
-        self._set_servo(self.servo_clamp, "clamp", SER_CLMP_OPEN)
-        self.servo_state = ["idle", "open"]
 
-    def _follow_line_step(self, cruise_speed, k_p, reverse, debug):
-        left_sensor = read_tracker(self.midL)
-        right_sensor = read_tracker(self.midR)
-        err = left_sensor - right_sensor
-        u = k_p * err
-        requested_left = int(cruise_speed - u)
-        requested_right = int(cruise_speed + u)
-        speed_left = max(0, min(100, requested_left))
-        speed_right = max(0, min(100, requested_right))
+        self.hallSensor.calibrate()
 
-        if reverse:
-            self.motorL.Reverse(speed=speed_left)
-            self.motorR.Reverse(speed=speed_right)
-        else:
-            self.motorL.Forward(speed=speed_left)
-            self.motorR.Forward(speed=speed_right)
+    def _follow_line_step(self, speed, k_p):
 
-        if debug:
-            print({
-                "state": "follow_line_reverse_step" if reverse else "follow_line_forward_step",
-                "raw_left": left_sensor, "raw_right": right_sensor,
-                "err": err, "p": u, "k_p": k_p,
-                "left_requested_pwm_percent": requested_left,
-                "right_requested_pwm_percent": requested_right,
-                "left_command_pwm_percent": speed_left,
-                "right_command_pwm_percent": speed_right,
-            })
+        u = k_p * (self.midL.value() - self.midR.value())
 
-    def follow_line_forward_step(self, debug=False):
-        self._follow_line_step(FORWARD_SPEED, 30.0, False, debug)
+        self.motorL.Forward(speed - u)
+        self.motorR.Forward(speed + u)
 
-    def follow_line_reverse_step(self, debug=False):
-        self._follow_line_step(REVERSE_SPEED, 15.0, True, debug)
+    def turn_left(self):
+        # Avoid front sensors being falsely triggered by T-junction
+        while self.midL.value() == 1 or self.midR.value() == 1:
+            self.motorL.Reverse(ROTATION_SPEED)
+            self.motorR.Forward(ROTATION_SPEED)
 
-    def _rotate(self, direction, mid, edge, heading_delta):
-        speed = 50
-        # Move forward for 0.05 seconds to handle sensor offset
+        # Perform rotation until both front sensors have seen the line
+        while self.midR.value() == 0:
+            self.motorL.Reverse(ROTATION_SPEED)
+            self.motorR.Forward(ROTATION_SPEED)
+
+        # Continue rotation for [ROTATION_ANGULAR_OFFSET] ms to ensure alignment
         time_start = time.ticks_ms()
-        while time.ticks_diff(time.ticks_ms(), time_start) < 50:
-            self.motorL.Forward(speed=speed)
-            self.motorR.Forward(speed=speed)
+        while time.ticks_diff(time.ticks_ms(), time_start) < ROTATION_ANGULAR_OFFSET:
+            self.motorL.Reverse(ROTATION_SPEED)
+            self.motorR.Forward(ROTATION_SPEED)
 
-        while read_tracker(self.midL) or read_tracker(self.midR):
-            if direction == "left":
-                self.motorL.Reverse(speed)
-                self.motorR.Forward(speed)
-            else:
-                self.motorL.Forward(speed)
-                self.motorR.Reverse(speed)
-#
-        mid_raw = read_tracker(mid)
-        while mid_raw == 0:
-            if direction == "left":
-                self.motorL.Reverse(speed)
-                self.motorR.Forward(speed)
-            else:
-                self.motorL.Forward(speed)
-                self.motorR.Reverse(speed)
-            mid_raw = read_tracker(mid)
+        # Move forward from junction so that it isn't double-counted
+        while self.edgeR.value() == 1:
+            self._follow_line_step(ROTATION_SPEED, 0.3 * ROTATION_SPEED)
 
+        self.heading = (self.heading - 1) % 4 # zero (north) loops back to three (west)
+
+    def turn_right(self):
+        while self.midL.value() == 1 or self.midR.value() == 1:
+            self.motorL.Forward(ROTATION_SPEED)
+            self.motorR.Reverse(ROTATION_SPEED)
+        print("All sensors black")    
+        while self.midL.value() == 0:
+            self.motorL.Forward(ROTATION_SPEED)
+            self.motorR.Reverse(ROTATION_SPEED)
+        print("Mid left on white")
         time_start = time.ticks_ms()
-        elapsed_ms = time.ticks_diff(time.ticks_ms(), time_start)
-        while elapsed_ms < 100:
-            if direction == "left":
-                self.motorL.Reverse(speed)
-                self.motorR.Forward(speed)
-            else:
-                self.motorL.Forward(speed)
-                self.motorR.Reverse(speed)
-            elapsed_ms = time.ticks_diff(time.ticks_ms(), time_start)
+        while time.ticks_diff(time.ticks_ms(), time_start) < ROTATION_ANGULAR_OFFSET:
+            self.motorL.Forward(ROTATION_SPEED)
+            self.motorR.Reverse(ROTATION_SPEED)
+        print("Rotation complete")    
+        while self.edgeR.value() == 1:
+            self._follow_line_step(ROTATION_SPEED, 0.3 * ROTATION_SPEED)
 
-        edge_raw = read_tracker(edge)
-        while edge_raw == 1:
-            self.follow_line_forward_step()
-            edge_raw = read_tracker(edge)
-        self.heading = (self.heading + heading_delta) % 4
-
-        if self.debug:
-            print({
-                "state": "rotate", "direction": direction,
-                "turn_command_pwm_percent": speed,
-                "settle_target_ms": 100, "settle_elapsed_ms": elapsed_ms,
-                "mid_raw": mid_raw, "mid_exit_level": 1,
-                "edge_raw": edge_raw, "edge_exit_level": 0,
-                "heading": self.heading,
-            })
-
-    def rotate_left(self):
-        self._rotate("left", self.midR, self.edgeL, -1)
-
-    def rotate_right(self):
-        self._rotate("right", self.midL, self.edgeR, 1)
+        self.heading = (self.heading + 1) % 4 # three (west) loops back down to zero (north)
 
     def turn_around(self):
-        while not self.edgeR.value():
-            self.motorL.Forward(50)
-            self.motorR.Reverse(50)
-        while not self.midL.value():
-            self.motorL.Forward(50)
-            self.motorR.Reverse(50)
+        time_start = time.ticks_ms()
+        while time.ticks_diff(time.ticks_ms(), time_start) < ROTATION_ANGULAR_OFFSET:
+            self.motorL.Forward(ROTATION_SPEED)
+            self.motorR.Reverse(ROTATION_SPEED)
+
+
+        # Turn until at 90 degrees
+        while self.edgeR.value() == 0:
+            self.motorL.Forward(ROTATION_SPEED)
+            self.motorR.Reverse(ROTATION_SPEED)
+
+        # Finish full 180 turn
+        while self.midL.value() == 0:
+            self.motorL.Forward(ROTATION_SPEED)
+            self.motorR.Reverse(ROTATION_SPEED)
 
         time_start = time.ticks_ms()
-        while time.ticks_diff(time.ticks_ms(), time_start) < 200:
-            self.motorL.Forward(50)
-            self.motorR.Reverse(50)
+        while time.ticks_diff(time.ticks_ms(), time_start) < ROTATION_ANGULAR_OFFSET:
+            self.motorL.Forward(ROTATION_SPEED)
+            self.motorR.Reverse(ROTATION_SPEED)
 
         self.heading = (self.heading + 2) % 4
 
-    def follow_line_for(self, duration_ms, reverse=False, stop_motor=False):
-        step = self.follow_line_reverse_step if reverse else self.follow_line_forward_step
-        elapsed_ms = 0
-        completed = False
-        stop_commands_ok = None
-        try:
-            time_start = time.ticks_ms()
-            elapsed_ms = time.ticks_diff(time.ticks_ms(), time_start)
-            while elapsed_ms < duration_ms:
-                step()
-                elapsed_ms = time.ticks_diff(time.ticks_ms(), time_start)
-            completed = True
-        finally:
-            try:
-                if stop_motor or not completed:
-                    stop_commands_ok = False
-                    self.brake_motor()
-                    stop_commands_ok = True
-            finally:
-                if self.debug:
-                    print({
-                        "state": "follow_line_for", "reverse": reverse,
-                        "duration_ms": duration_ms, "elapsed_ms": elapsed_ms,
-                        "reason": "duration elapsed" if completed else "interrupted or failed",
-                        "stop_requested": stop_motor, "stop_commands_ok": stop_commands_ok,
-                    })
+    def turn(self, side): # Useful when argument for side is a variable
+        if side == 1:
+            self.turn_right()
+        elif side == -1:
+            self.turn_left()
 
-    def follow_line_until_edge(self, side):
-        if side == "left":
-            edge = self.edgeL
-        elif side == "right":
-            edge = self.edgeR
-        else:
-            raise ValueError("side must be 'left' or 'right'")
-
-        raw = read_tracker(edge)
-        while raw == 0:
-            self.follow_line_forward_step()
-            raw = read_tracker(edge)
-        if self.debug:
-            print({
-                "state": "follow_line_until_edge", "side": side,
-                "edge_raw": raw, "edge_exit_level": 1,
-            })
-
-    def follow_line_until_junction(self, side, stop_motor=False, skip=(), reverse=False):
-        step = self.follow_line_reverse_step if reverse else self.follow_line_forward_step
-        junctions = tuple(skip) + (side,)
-        for index, junction_side in enumerate(junctions):
-            if junction_side == "left":
-                sensor = self.edgeL
-            elif junction_side == "right":
-                sensor = self.edgeR
-            elif junction_side != "both":
-                raise ValueError("side must be 'left', 'right', or 'both'")
-
-            consecutive = 0
-            right_raw = None
-            while consecutive < 3:
-                if junction_side == "both":
-                    detected = self.edgeL.value() and self.edgeR.value()
-                else:
-                    detected = sensor.value()
-
-                if detected:
-                    consecutive += 1
-                else:
-                    consecutive = 0
-
-                if consecutive < 3:
-                    step()
-
-            skipped = index < len(junctions) - 1
-            if skipped:
-                if junction_side == "both":
-                    while self.edgeL.value() or self.edgeR.value():
-                        step()
-                else:
-                    while sensor.value():
-                        step()
-            elif stop_motor:
-                self.brake_motor()
-
-            if self.debug:
-                print({
-                    "state": "follow_line_until_junction", "side": junction_side,
-                    "reverse": reverse, "left_raw": edge_raw if junction_side != "right" else None,
-                    "right_raw": edge_raw if junction_side == "right" else right_raw,
-                    "target_level": TRACKER_WHITE, "consecutive": consecutive,
-                    "skipped_and_cleared": skipped,
-                    "stop_commands_ok": True if not skipped and stop_motor else None,
-                })
-
-    def brake_motor(self):
-        try:
+    def follow_line_for(self, duration_ms, brake=False, speed=FORWARD_SPEED):
+        time_start = time.ticks_ms()
+        while time.ticks_diff(time.ticks_ms(), time_start) < duration_ms:
+                self._follow_line_step(speed, 0.3 * speed)
+        if brake:
             self.motorL.off()
-        finally:
             self.motorR.off()
 
-    def _set_servo(self, servo, channel, angle, settle_ms=0):
-        if self.debug:
-            command = servo.set_angle(angle, diagnostics=True)
-            command.update({"state": "servo_command", "channel": channel, "settle_ms": settle_ms})
-            print(command)
+    def follow_line_until_edge(self, side): #-1 for left, 1 for right, 0 for either
+        if side == -1:
+            while self.edgeL.value() == 0:
+                self._follow_line_step(FORWARD_SPEED, 0.3 * FORWARD_SPEED)
+        elif side == 1:
+            while self.edgeR.value() == 0:
+                self._follow_line_step(FORWARD_SPEED, 0.3 * FORWARD_SPEED)
+        elif side == 0:
+            while self.edgeL.value() == 0 and self.edgeR.value() == 0:
+                self._follow_line_step(FORWARD_SPEED, 0.3 * FORWARD_SPEED)
         else:
-            servo.set_angle(angle)
-        if settle_ms:
-            time.sleep_ms(settle_ms)
+            raise ValueError("-1 for left, 1 for right, 0 for either")
 
-    def pickup(self):
-        self.brake_motor()
-        if not (self.servo_state[0] == "idle" and self.servo_state[1] == "open"):
-            self._set_servo(self.servo_lift, "lift", SER_LIFT_IDLE)
-            self._set_servo(self.servo_clamp, "clamp", SER_CLMP_OPEN, SERVO_SETTLE_MS)
+    def follow_line_until_end(self):
+        while self.midL.value() == 1 or self.midR.value() == 1:
+            self._follow_line_step(FORWARD_SPEED, 0.3 * FORWARD_SPEED)
 
-        self._set_servo(self.servo_clamp, "clamp", SER_CLMP_CLOSE, SERVO_SETTLE_MS)
-        self._set_servo(self.servo_lift, "lift", SER_LIFT_UP, SERVO_SETTLE_MS)
-        self.servo_state = ["up", "close"]
+    def brake(self):
+        self.motorL.off()
+        self.motorR.off()
+
+    def reverse_for(self, duration_ms, brake=False):
+        time_start = time.ticks_ms()
+        while time.ticks_diff(time.ticks_ms(), time_start) < duration_ms:
+                self.motorL.Reverse(REVERSE_SPEED)
+                self.motorR.Reverse(REVERSE_SPEED)
+        if brake:
+            self.motorL.off()
+            self.motorR.off()
+
+    def reverse_until_junction(self, brake=False): # No argument necessary, either side works
+        while self.edgeL.value() == 0 and self.edgeR.value() == 0:
+            self.motorL.Reverse(REVERSE_SPEED)
+            self.motorR.Reverse(REVERSE_SPEED)
+        if brake:
+            self.motorL.off()
+            self.motorR.off()
+
+    ######### BE VERY CAREFUL: SERVO FUNCTIONS BELOW #########
+    def sniff(self, bottom_floor=True):
+        self.brake()
+        self.pincher.set_angle(10)
+
+        if bottom_floor: # Height of sensor must change to match height of box
+            self.lifter.set_angle(35)
+        else:
+            self.lifter.set_angle(10)
+
+        time.sleep(1)
+        result = self.hallSensor.read()
+        print(result)
+        self.brake()
+        self.lifter.set_angle(10 + 30*bottom_floor) # 40 if bottom floor, 10 if top floor 
+        return result
+
+    def pickup(self, bottom_floor=True):
+        print("Picking up box")
+        self.brake()
+        if bottom_floor:
+            self.lifter.set_angle(40)
+        else:
+            self.lifter.set_angle(40)
+        time.sleep(SERVO_SETTLE_OFFSET / 1000)
+
+        self.pincher.set_angle(10)
+        time.sleep(SERVO_SETTLE_OFFSET / 1000)
+
+        self.lifter.set_angle(45)
+        time.sleep(SERVO_SETTLE_OFFSET / 1000)
+
+
+        if bottom_floor:
+            self.reverse_for(500)
+
+        self.lifter.set_angle(50)
+        time.sleep(SERVO_SETTLE_OFFSET / 1000)
+        self.lifter.set_angle(55)
+        time.sleep(SERVO_SETTLE_OFFSET / 1000)
+        self.lifter.set_angle(60)
+        time.sleep(SERVO_SETTLE_OFFSET / 1000)
+
+        print("Finished picking up box")
+
 
     def putdown(self):
-        self.brake_motor()
-        if not (self.servo_state[0] == "up" and self.servo_state[1] == "close"):
-            print("nothing picked up")
-            return
+        print("Putting down box")
+        self.brake()
 
-        self._set_servo(self.servo_lift, "lift", SER_LIFT_DOWN, SERVO_SETTLE_MS)
-        self._set_servo(self.servo_clamp, "clamp", SER_CLMP_OPEN, SERVO_SETTLE_MS)
-        self._set_servo(self.servo_lift, "lift", SER_LIFT_IDLE, SERVO_SETTLE_MS)
-        self.servo_state = ["idle", "open"]
+        self.lifter.set_angle(0)
+        time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
-    def search_rack(self, side: str, rack_n: int, approach_t: int, found_dist_thresh: int) -> int:
-        # assuming before first junction of rack area
-        if side == "right":
-            turn_in = self.rotate_right
-            turn_out = self.rotate_left
-        elif side == "left":
-            turn_in = self.rotate_left
-            turn_out = self.rotate_right
+        self.pincher.set_angle(35)
+        time.sleep(SERVO_SETTLE_OFFSET / 1000)
+
+        self.lifter.set_angle(50)
+        time.sleep(SERVO_SETTLE_OFFSET / 1000)
+        print("Finished putting down box")
+
+
+    def idle(self):
+        print("Moving servos to idle position")
+        self.pincher.set_angle(39)
+        self.lifter.set_angle(50)
+        time.sleep(SERVO_SETTLE_OFFSET / 1000)
+    ######### BE VERY CAREFUL: SERVO FUNCTIONS ABOVE #########
+
+    def slow_approach(self, target_dist=100, speed = 40, bottom_floor = True):
+        distance = self.read_distance(20) 
+        if bottom_floor:
+            while distance > target_dist: # type: ignore
+                self._follow_line_step(speed, 0.3 * speed)
+                distance = self.read_distance(20) 
+                print(distance)
         else:
-            raise ValueError(f"The racks are at {side} side? (expect left/right)")
+            if distance < 400:
+                while distance > 120: # type: ignore
+                    self._follow_line_step(speed, 0.3 * speed)
+                    distance = self.read_distance(20) 
+        self.brake()
 
-        for current_junction in range(rack_n):
-            self.follow_line_until_junction(side=side, stop_motor=True)
-            turn_in()
-            self.follow_line_for(approach_t, stop_motor=True)
-            try:
-                distance_mm = self.read_distance(2000)
-            except Exception as exc:
-                if self.debug:
-                    print({
-                        "state": "search_rack", "rack_index": current_junction,
-                        "side": side, "read_ok": False, "error": repr(exc),
-                    })
-                raise
-            found = distance_mm <= found_dist_thresh
-            if self.debug:
-                print({
-                    "state": "search_rack", "rack_index": current_junction, "side": side,
-                    "distance_mm": distance_mm, "threshold_mm": found_dist_thresh, "found": found,
-                })
-            if found:
-                return current_junction
-            self.follow_line_until_junction(side=side, stop_motor=True, reverse=True)
-            if current_junction == rack_n - 1:
-                turn_in()
+    def search_rack(self, side: int, bottom_floor=True):
+        # assuming before first junction of rack area
+        polarity = 0 
+        rack = 0
+        while rack < 6 and polarity == 0:
+            self.turn(side)
+            print(f"Turning in to rack {rack}")
+            self.idle()
+            self.follow_line_for(1000) # CALIBRATE THIS
+            self.slow_approach(bottom_floor = bottom_floor)
+            self.brake()
+            polarity = self.sniff(bottom_floor)
+            print(polarity)
+            time.sleep(1)
+            if polarity == 1 or polarity == -1:
+                self.idle()
+                self.slow_approach(target_dist=55, bottom_floor=bottom_floor)
+                self.pickup(bottom_floor)
+
+            self.reverse_for(650)
+            self.brake()
+            self.turn_around()
+            self.follow_line_until_edge(-side)
+            self.brake()
+
+            if polarity != 0 or rack == 6:
+                self.turn(-side)
             else:
-                turn_out()
-        return -1
+                self.turn(side)
+                self.follow_line_for(200)
+                self.follow_line_until_edge(side)
+                rack += 1
 
-    def read_distance(self, t_window: int):
+        self.follow_line_for(500)
+        while rack > 0:
+            self.follow_line_until_edge(-side)
+            self.follow_line_for(300)
+            rack -= 1
+            print(f"Currently at rack {rack}")
+
+        return polarity
+
+    def deposit_sequence(self):
+        self.follow_line_for(300)
+        self.follow_line_until_edge(0)
+        self.reverse_for(1200) # CALIBRATE THIS
+        self.putdown()
+        self.reverse_for(500)
+        self.reverse_until_junction()
+        self.brake()
+        self.idle()
+
+    def deliver_box(self, start_pos, polarity): # +1 for north bay/pole, -1 for south, 0 for upper floor
+        if start_pos == polarity:
+            self.follow_line_until_edge(-polarity) # ie Left if North, Right if South
+            self.turn(-polarity)
+            self.deposit_sequence()
+            self.turn(polarity)
+            self.follow_line_for(500)
+            self.follow_line_until_edge(-polarity) # Ignore second bay
+            self.follow_line_for(500)
+
+        if start_pos != polarity:
+            for i in range(2): # Ignore 2 bays
+                self.follow_line_until_edge(polarity)
+                self.follow_line_for(400)
+            self.follow_line_until_edge(polarity)
+            self.turn(polarity)
+            self.follow_line_for(1000)
+            for i in range(3): # Ignore starting box
+                self.follow_line_until_edge(polarity)
+                self.follow_line_for(400)
+
+            self.follow_line_until_edge(polarity)
+            self.turn(polarity)
+            self.follow_line_for(1000)
+            
+            self.follow_line_until_edge(polarity)
+            self.turn(polarity)
+            self.deposit_sequence()
+            self.turn(polarity)
+            self.follow_line_for(1000)
+
+        if start_pos == 0:
+            self.follow_line_for(500)
+            self.follow_line_until_edge(0) # Until starting box
+            self.follow_line_for(250)
+            self.follow_line_until_edge(0)
+            self.turn(polarity)
+            self.follow_line_for(200)
+            self.follow_line_until_edge(0)
+            self.follow_line_for(1000) # Left starting box
+
+            self.follow_line_until_edge(polarity)
+            self.turn(polarity)
+            self.follow_line_for(1000)
+            
+            self.follow_line_until_edge(polarity)
+            self.turn(polarity)
+            self.deposit_sequence()
+            self.turn(polarity)
+            self.follow_line_for(1000)
+
+        # Return to starting box either way    
+        self.follow_line_until_edge(-polarity)
+        self.turn(-polarity)
+        self.follow_line_for(1000)
+        self.follow_line_until_edge(0)
+        self.follow_line_for(300)
+        self.follow_line_until_edge(-polarity)
+        self.turn(-polarity)
+        # Back to start pos, facing NORTH
+
+    def go_to_rack(self, end_pos): # +1 for rack A, -1 for rack B, 0 for upper rack
+
+        if end_pos != 0:
+            self.idle()
+            self.turn(-end_pos)
+            self.follow_line_for(2000) # Left starting box
+
+            self.follow_line_until_edge(end_pos)
+            self.turn(end_pos)
+            self.follow_line_for(1000)
+            for i in range(2): # Ignore 2 bays
+                self.follow_line_until_edge(end_pos)
+                self.follow_line_for(400)
+            self.follow_line_until_edge(end_pos)
+            
+        elif end_pos == 0:
+            self.idle()
+            self.follow_line_for(2000)
+            self.follow_line_until_edge(0)
+
+    def full_sequence(self, side, bottom_floor=True):
+        if bottom_floor:
+            self.go_to_rack(side)
+            polarity = self.search_rack(side)
+            self.deliver_box(side, polarity)
+        else:
+            pass # Code for searching through upper rack necessary
+
+    def grabTest(self, side): # Start facing towards correct direction
+        self.idle()
+        self.follow_line_for(2000)
+        self.follow_line_until_edge(side)
+        self.turn(side)
+        self.follow_line_for(500)
+        for i in range(2):
+            self.follow_line_until_edge(side)
+            self.follow_line_for(500)
+        self.follow_line_until_edge(side)
+        self.turn(side)
+        self.follow_line_for(1500) # CALIBRATE THIS
+        polarity = self.sniff(bottom_floor=True)
+        if polarity == 1 or polarity == -1:
+            self.idle()
+            self.follow_line_for(350)
+            self.pickup(bottom_floor=True)
+        self.reverse_for(650)
+        self.turn_around()
+        self.follow_line_until_edge(0)
+        self.turn(-side)
+        self.follow_line_for(500)
+        self.follow_line_until_edge(-side)
+        self.turn(-side)
+        self.follow_line_for(300)
+        self.follow_line_until_edge(0)
+        self.reverse_for(1000) # CALIBRATE THIS
+        self.putdown()
+        self.reverse_for(500)
+        self.reverse_until_junction()
+        self.brake()
+        self.idle()
+        self.turn(side)
+        self.follow_line_for(500)
+        self.follow_line_until_edge(-side)
+        self.follow_line_for(500)
+        self.follow_line_until_edge(-side)
+        self.turn(-side)
+        self.follow_line_for(1000)
+        self.follow_line_until_edge(0)
+        self.follow_line_for(750)
+        self.brake()
+
+    def read_distance(self, t_window: int): # Returns average distance over time t_window in mm
         total = 0
         readings = 0
-        self.dist_sensor.start()
+        self.distSensor.start()
         try:
             start_time = time.ticks_ms()
             while True:
-                last_mm = self.dist_sensor.read()
-                total += last_mm
+                last_mm = self.distSensor.read()
+                total += last_mm # type: ignore
                 readings += 1
                 elapsed_ms = time.ticks_diff(time.ticks_ms(), start_time)
                 if elapsed_ms >= t_window:
                     break
         finally:
-            self.dist_sensor.stop()
+            self.distSensor.stop()
 
         average_mm = total / readings
-        if self.debug:
-            print({
-                "state": "read_distance", "read_ok": True,
-                "window_ms": t_window, "elapsed_ms": elapsed_ms, "samples": readings,
-                "last_raw_mm": last_mm, "average_mm": average_mm,
-            })
         return average_mm
 
-    def identify_box(self):
-        return 1
+class Servo:
+    MIN_DUTY = 1638 # 0°
+    MID_DUTY = 4915 # 135°
+    MAX_DUTY = 8192 # 270°
 
+    def __init__(self, ServoPin):
+        self.servo = PWM(ServoPin)
+        self.servo.freq(50)  # 50 Hz for servo
 
+    def set_angle(self, angle):
+       if angle < 0:
+           angle = 0
+       if angle > 90: # Capped at 90 for safety purposes
+           angle = 90
+ 
+       duty = int(Servo.MIN_DUTY + (angle / 270) * (Servo.MAX_DUTY - Servo.MIN_DUTY))
+       self.servo.duty_u16(duty)
+
+class Motor:
+    def __init__(self, dirPin, PWMPin):
+        self.mDir = Pin(dirPin, Pin.OUT)  # set motor direction pin
+        self.pwm = PWM(Pin(PWMPin))  # set motor pwm pin
+        self.pwm.freq(1000)  # set PWM frequency
+        self.pwm.duty_u16(0)  # set duty cycle - 0=off
+        
+    def off(self):
+        self.pwm.duty_u16(0)
+        
+    def Forward(self, speed=100):
+        bounded_speed = max(0, min(100, speed)) # 0 < speed < 100
+
+        self.mDir.value(0)                     # forward = 0, reverse = 1 motor
+        self.pwm.duty_u16(int(65535 * bounded_speed / 100))  # speed range 0-100 motor
+
+    def Reverse(self, speed=100):
+        bounded_speed = max(0, min(100, speed))
+        
+        self.mDir.value(1)
+        self.pwm.duty_u16(int(65535 * bounded_speed / 100))
+
+class DistanceSensor:
+    def __init__(self, sda_pin, scl_pin, address=0x29, *, bus_id=0):
+        freq_hz = 100000
+        i2c = I2C(
+            bus_id,
+            sda=Pin(sda_pin),
+            scl=Pin(scl_pin),
+            freq=freq_hz,
+        )
+
+        time.sleep(0.1)
+        devices = i2c.scan()
+        detected = address in devices
+        if not detected:
+            raise RuntimeError(
+                f"VL53L0X not found at address {hex(address)} on I2C{bus_id}. "
+                f"Check SDA=GP{sda_pin}, SCL=GP{scl_pin}, sensor power, and common GND."
+            )
+
+        self.sensor = VL53L0X(i2c, address=address)
+        for period_type, period_pclks in zip(self.sensor.vcsel_period_type, (18, 14)):
+            calibrated = self.sensor.set_Vcsel_pulse_period(period_type, period_pclks)
+            if not calibrated:
+                raise RuntimeError(f"VL53L0X {period_type} calibration failed")
+
+    def start(self):
+        self.sensor.start()
+
+    def read(self):
+        return self.sensor.read()
+
+    def stop(self):
+        self.sensor.stop()
+
+class HallSensor:
+    def __init__(
+        self,
+        pin=HALL_PIN,
+        *,
+        vref=VREF,
+        threshold_on=THRESHOLD_ON,
+        threshold_off=THRESHOLD_OFF,
+        samples=SAMPLES,
+        sample_delay_ms=SAMPLE_DELAY_MS,
+    ):
+        self.adc = ADC(Pin(pin))
+        self.vref = vref
+        self.on_counts = int(threshold_on / vref * 65535)
+        self.off_counts = int(threshold_off / vref * 65535)
+        self.samples = samples
+        self.sample_delay_ms = sample_delay_ms
+        self.baseline = None
+        self.state = 0
+
+    def read_filtered(self):
+        values = []
+        for _ in range(self.samples):
+            values.append(self.adc.read_u16())
+            time.sleep(self.sample_delay_ms / 1000)
+
+        values.sort()
+        print(values)
+        return values[len(values) // 2]
+
+    def calibrate(self):
+        print("Remove magnets from sensor.")
+        time.sleep(2)
+
+        readings = [self.read_filtered() for _ in range(30)]
+        self.baseline = sum(readings) / len(readings)
+        self.state = 0
+
+        print("Baseline ADC:", self.baseline)
+        print("Calibration complete.")
+        return self.baseline
+
+    def _classify(self, delta):
+        if self.state == 1 and delta > self.off_counts:
+            return 1
+        if self.state == -1 and delta < -self.off_counts:
+            return -1
+        if delta > self.on_counts:
+            return 1
+        if delta < -self.on_counts:
+            return -1
+        return 0
+
+    def read(self):
+        if self.baseline is None:
+            raise RuntimeError("calibrate() must be called before read()")
+
+        raw = self.read_filtered()
+        delta = raw - self.baseline
+        self.state = self._classify(delta)
+        return self.state
