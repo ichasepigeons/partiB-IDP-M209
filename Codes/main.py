@@ -5,7 +5,7 @@ import machine
 from machine import Pin, Timer
 
 BUTTON_PIN = 11
-LED_PIN = 22
+LED_PIN = 26
 DEBOUNCE_MS = 50
 
 led = Pin(LED_PIN, Pin.OUT, value=0)
@@ -52,19 +52,23 @@ def main():
     robot.brake()
     
     robot.idle()
+    robot.led.blink_yellow()
+    '''
     robot.search_top_rack()
     '''
+    
     robot.go_to_rack(side)
     polarity = robot.search_bottom_rack(side)
     robot.deliver_box(side, polarity)
-    '''
+    
+    robot.led.yellow_off()
     robot.brake()
 
 if __name__ == "__main__":
     print("press to start")
-    led_blink(500)
+    robot.led.yellow_on()
     wait_for_press()
-    led_off()
+    robot.led.yellow_off()
     wait_for_release() 
     button.irq(trigger=Pin.IRQ_FALLING, handler=reset_irq)
 

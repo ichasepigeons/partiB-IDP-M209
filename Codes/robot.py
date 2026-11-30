@@ -1,5 +1,5 @@
 import time
-from machine import Pin, PWM, I2C, ADC
+from machine import Pin, PWM, I2C, ADC, Timer
 from libs.VL53L0X.VL53L0X import VL53L0X
 
 
@@ -25,6 +25,12 @@ DISTANCE_I2C_ID = 0
 DISTANCE_SDA = 8
 DISTANCE_SCL = 9
 
+RED_LED_PIN = 22
+YELLOW_LED_PIN = 26
+GREEN_LED_PIN = 27
+
+IR_PIN = 14
+
 HALL_PIN = 28
 
 VREF = 3.3
@@ -40,7 +46,7 @@ FORWARD_SPEED = 100
 REVERSE_SPEED = 50
 ROTATION_SPEED = 50
 
-ROTATION_ANGULAR_OFFSET = 100 # Time in miliseconds
+ROTATION_ANGULAR_OFFSET = 90 # Time in miliseconds
 SERVO_SETTLE_OFFSET = 500 # Time in miliseconds
 
 NORTH = 0
@@ -64,6 +70,8 @@ class Robot:
         self.edgeR = Pin(EDGE_RIGHT, Pin.IN, Pin.PULL_UP)
         self.distSensor = DistanceSensor(DISTANCE_SDA, DISTANCE_SCL, bus_id=DISTANCE_I2C_ID)
         self.hallSensor = HallSensor()
+        self.led = LEDController()
+        self.irSensor = IRSensor(IR_PIN)
         self.heading = initial_heading
         self.racks_cleared = [0,0,0,0] # Rack A bottom, Rack A top, Rack B top, Rack B bottom respectively. 1 = searched already
         self.northFull = False # Keeps track of whether the first bay is full or not
@@ -145,7 +153,7 @@ class Robot:
             self.turn_left()
 
         # Move forward from junction so that it isn't double-counted
-        while self.edgeR.value() == 1:
+        while self.edgeR.value() == 1 or self.edgeL.value() == 1:
             self._follow_line_step(ROTATION_SPEED, 0.3 * ROTATION_SPEED)
 
     def follow_line_for(self, duration_ms, brake=False, speed=FORWARD_SPEED):
@@ -225,7 +233,7 @@ class Robot:
             self.lifter.set_angle(25)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
-        self.pincher.set_angle(10)
+        self.pincher.set_angle(20)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
         self.lifter.set_angle(45)
@@ -262,14 +270,14 @@ class Robot:
 
     def idle(self):
         print("Moving servos to idle position")
-        self.pincher.set_angle(44)
+        self.pincher.set_angle(39)
         self.lifter.set_angle(50)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
     def upright(self):
         print("Lifting grabber to highest position")
         self.lifter.set_angle(77)
-        self.pincher.set_angle(44)
+        self.pincher.set_angle(39)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
     ######### BE VERY CAREFUL: SERVO FUNCTIONS ABOVE #########
@@ -284,6 +292,15 @@ class Robot:
                 print(distance)
         self.brake()
 
+    def handle_leds(self, polarity):
+        if polarity == 1: # North pole
+            self.led.red_on()
+        elif polarity == -1: # South pole
+            self.led.green_on()
+        elif polarity == 0: # No magnetic box held
+            self.led.red_off()
+            self.led.green_off()
+
     def search_bottom_rack(self, side: int):
         # assuming before first junction of rack area
         polarity = 0 
@@ -297,12 +314,14 @@ class Robot:
                     
             polarity = self.sniff()
             print(polarity)
+            self.handle_leds(polarity)
+
             if polarity == 1 or polarity == -1:
                 self.idle()
                 self.slow_approach(target_dist=45)
                 self.pickup()
 
-            self.reverse_for(650)
+            self.reverse_for(350)
             self.brake()
             self.turn_around()
             self.follow_line_until_edge(-side)
@@ -312,7 +331,7 @@ class Robot:
                 self.turn(-side)
             else:
                 self.turn(side)
-                self.follow_line_for(200)
+                #self.follow_line_for(100)
                 self.follow_line_until_edge(side)
                 rack += 1
 
@@ -341,6 +360,8 @@ class Robot:
                 self.slow_approach(target_dist=130)
                 polarity = self.sniff(False)
                 print(polarity)
+                self.handle_leds(polarity)
+
                 if polarity == 1 or polarity == -1:
                     self.idle()
                     self.slow_approach(target_dist=45)
@@ -364,6 +385,8 @@ class Robot:
                 self.slow_approach(target_dist=130)
                 polarity = self.sniff(False)
                 print(polarity)
+                self.handle_leds(polarity)
+                
                 if polarity == 1 or polarity == -1:
                     self.idle()
                     self.slow_approach(target_dist=80)
@@ -398,6 +421,7 @@ class Robot:
         self.follow_line_until_edge(0)
         self.reverse_for(1200) # CALIBRATE THIS
         self.putdown()
+        self.handle_leds(0)
         self.reverse_for(500)
         self.reverse_until_junction()
         self.brake()
@@ -481,6 +505,8 @@ class Robot:
             
         elif end_pos == 0:
             self.idle()
+            self.brake()
+            self.irSensor.wait_light()
             self.follow_line_for(2000)
             self.follow_line_until_edge(0)
 
@@ -689,3 +715,91 @@ class HallSensor:
         delta = raw - self.baseline
         self.state = self._classify(delta)
         return self.state
+
+class LEDController:
+
+    def __init__(self, active_high=True):
+        self._on = int(active_high)
+        self._off = 1 - self._on
+        self._red = Pin(RED_LED_PIN, Pin.OUT, value=self._off)
+        self._yellow = Pin(YELLOW_LED_PIN, Pin.OUT, value=self._off)
+        self._green = Pin(GREEN_LED_PIN, Pin.OUT, value=self._off)
+        self._timer = Timer()
+        self._blinking = False
+
+    def red_on(self):
+        self._red.value(self._on)
+
+    def red_off(self):
+        self._red.value(self._off)
+
+    def yellow_on(self):
+        self._stop_blink()
+        self._yellow.value(self._on)
+
+    def yellow_off(self):
+        self._stop_blink()
+        self._yellow.value(self._off)
+
+    def green_on(self):
+        self._green.value(self._on)
+
+    def green_off(self):
+        self._green.value(self._off)
+
+    def _stop_blink(self):
+        if self._blinking:
+            self._blinking = False
+            self._timer.deinit()
+
+    def _toggle_yellow(self, timer):
+        if self._blinking:
+            self._yellow.toggle()
+
+    def blink_yellow(self):
+        if self._blinking:
+            return
+        self._yellow.value(self._on)
+        self._blinking = True
+        self._timer.init(period=500, mode=Timer.PERIODIC, callback=self._toggle_yellow)
+
+    def show_polarity(self, polarity):
+        self.red_off()
+        self.green_off()
+        if polarity == 1:
+            self.red_on()
+        elif polarity == -1:
+            self.green_on()
+
+    def all_off(self):
+        self.yellow_off()
+        self.red_off()
+        self.green_off()
+
+    def status(self):
+        """Current GPIO output levels and timer state, available from the REPL."""
+        return {
+            "red_gpio": self._red.value(),
+            "yellow_gpio": self._yellow.value(),
+            "green_gpio": self._green.value(),
+            "active_level": self._on,
+            "yellow_blinking": self._blinking,
+        }
+
+class IRSensor:
+    def __init__(self, pin):
+        self.pin = Pin(pin, Pin.IN, Pin.PULL_UP)
+
+    def wait_light(self, timeout_ms=10000, min_edges=6):
+        # Square wave = repeated toggling; return 1 once min_edges transitions seen, 0 on timeout
+        last = self.pin.value()
+        edges = 0
+        start = time.ticks_ms()
+        while time.ticks_diff(time.ticks_ms(), start) < timeout_ms:
+            current = self.pin.value()
+            if current != last:
+                edges += 1
+                last = current
+                if edges >= min_edges:
+                    return 1
+        return 0
