@@ -1,29 +1,12 @@
-from state import *
 from robot import Robot
 import time
 import machine
-from machine import Pin, Timer
+from machine import Pin
 
 BUTTON_PIN = 11
-LED_PIN = 22
 DEBOUNCE_MS = 50
 
-led = Pin(LED_PIN, Pin.OUT, value=0)
-led_timer = Timer()
-
-
-def led_blink(period_ms):
-    led_timer.init(period=period_ms, mode=Timer.PERIODIC, callback=lambda t: led.toggle())
-
-
-def led_off():
-    led_timer.deinit()
-    led.value(0)
-
-
-led_blink(100)  # Robot() calibrates the hall sensor
 robot = Robot(initial_heading=0)
-led_off()
 button = Pin(BUTTON_PIN, Pin.IN, Pin.PULL_UP)  # Button to GND: pressed = 0
 
 
@@ -41,29 +24,25 @@ def wait_for_press():
 
 
 def reset_irq(pin):
-    robot.brake() 
+    robot.brake()
+    robot.leds.all_off()
     print("stopped")
     time.sleep_ms(2000)
     machine.reset() 
 
 
 def main():
-    # robot.brake()
-    # print("starting")s
-    # robot.grabTest(+1)
-    # robot.brake()
-    side = 1
     robot.brake()
-    robot.go_to_rack(side)
-    polarity = robot.search_rack(side)
-    robot.deliver_box(side, polarity)
-    robot.brake()
+    try:
+        robot.full_sequence(side=1)
+    finally:
+        robot.brake()
+        robot.leds.all_off()
+
 
 if __name__ == "__main__":
     print("press to start")
-    led_blink(500)
     wait_for_press()
-    led_off()
     wait_for_release() 
     button.irq(trigger=Pin.IRQ_FALLING, handler=reset_irq)
 

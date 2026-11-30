@@ -1,5 +1,6 @@
 import time
 from machine import Pin, PWM, I2C, ADC
+from led import LEDController
 from libs.VL53L0X.VL53L0X import VL53L0X
 
 
@@ -54,6 +55,7 @@ def read_tracker(tracker):
 
 class Robot:
     def __init__(self, initial_heading=EAST):
+        self.leds = LEDController()
         self.motorL = Motor(dirPin=MOTOR3_DIR, PWMPin=MOTOR3_PWM)
         self.motorR = Motor(dirPin=MOTOR4_DIR, PWMPin=MOTOR4_PWM)
         self.lifter = Servo(SERVO1)
@@ -205,6 +207,7 @@ class Robot:
 
         time.sleep(1)
         result = self.hallSensor.read()
+        self.leds.show_polarity(result)
         print(result)
         self.brake()
         self.lifter.set_angle(10 + 30*bottom_floor) # 40 if bottom floor, 10 if top floor 
@@ -251,6 +254,7 @@ class Robot:
 
         self.lifter.set_angle(50)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
+        self.leds.show_polarity(0)
         print("Finished putting down box")
 
 
@@ -386,6 +390,7 @@ class Robot:
         self.follow_line_for(300)
         self.follow_line_until_edge(-polarity)
         self.turn(-polarity)
+        self.leds.yellow_off()
         # Back to start pos, facing NORTH
 
     def go_to_rack(self, end_pos): # +1 for rack A, -1 for rack B, 0 for upper rack
@@ -394,6 +399,7 @@ class Robot:
             self.idle()
             self.turn(-end_pos)
             self.follow_line_for(2000) # Left starting box
+            self.leds.blink_yellow()
 
             self.follow_line_until_edge(end_pos)
             self.turn(end_pos)
@@ -406,13 +412,19 @@ class Robot:
         elif end_pos == 0:
             self.idle()
             self.follow_line_for(2000)
+            self.leds.blink_yellow()
             self.follow_line_until_edge(0)
 
     def full_sequence(self, side, bottom_floor=True):
         if bottom_floor:
             self.go_to_rack(side)
             polarity = self.search_rack(side)
-            self.deliver_box(side, polarity)
+            if polarity in (1, -1):
+                self.deliver_box(side, polarity)
+            else:
+                self.brake()
+                self.leds.all_off()
+                print("No package identified, route stopped")
         else:
             pass # Code for searching through upper rack necessary
 

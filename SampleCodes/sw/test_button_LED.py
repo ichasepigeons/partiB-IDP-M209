@@ -2,7 +2,7 @@ from machine import Pin
 from utime import sleep
 
 #Set the LED pin and configuration
-led_pin = 28
+led_pin = 22  # Red indicator
 led = Pin(led_pin, Pin.OUT)
 
 #Set the button pin

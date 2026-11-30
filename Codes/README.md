@@ -1,16 +1,20 @@
-# Grab-test controller
+# Pico robot controller
 
-`main.py` runs `state.grabTest()` on the Pico. Copy the following files from `Codes/` to the Pico's filesystem, preserving the driver's directory structure:
+Copy these files from `Codes/` to the Pico for the current competition route:
 
 ```text
 main.py
-motor.py
 robot.py
-state.py
-functions.py
-sensor.py
+led.py
 libs/VL53L0X/VL53L0X.py
 ```
+
+The indicator outputs are GP22 (red), GP26 (yellow) and GP27 (green).
+Run `SampleCodes/sw/test_led.py` with `led.py` on the Pico to check each output.
+The driver defaults to active-high. Inspect `robot.leds.status()` in the REPL
+to see the GPIO levels and whether yellow flashing is enabled.
+
+## Historical grab-test notes
 
 ## New-chassis wiring
 
