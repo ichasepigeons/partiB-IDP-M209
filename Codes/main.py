@@ -42,6 +42,7 @@ def wait_for_press():
 
 def reset_irq(pin):
     robot.brake() 
+    robot.idle()
     print("stopped")
     time.sleep_ms(2000)
     machine.reset() 
@@ -51,15 +52,15 @@ def main():
     side = 1
     robot.brake()
     
-    robot.idle()
     robot.led.blink_yellow()
-    '''
+    robot.go_to_rack(0)
     robot.search_top_rack()
-    '''
     
+    '''
     robot.go_to_rack(side)
     polarity = robot.search_bottom_rack(side)
     robot.deliver_box(side, polarity)
+    '''
     
     robot.led.yellow_off()
     robot.brake()
