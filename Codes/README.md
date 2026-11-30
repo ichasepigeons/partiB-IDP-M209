@@ -5,12 +5,11 @@ Copy these files from `Codes/` to the Pico for the current competition route:
 ```text
 main.py
 robot.py
-led.py
 libs/VL53L0X/VL53L0X.py
 ```
 
 The indicator outputs are GP22 (red), GP26 (yellow) and GP27 (green).
-Run `SampleCodes/sw/test_led.py` with `led.py` on the Pico to check each output.
+Run `SampleCodes/sw/test_led.py` with the files above on the Pico to check each output.
 The driver defaults to active-high. Inspect `robot.leds.status()` in the REPL
 to see the GPIO levels and whether yellow flashing is enabled.
 

@@ -1,9 +1,8 @@
 from time import sleep
-from led import LEDController
+from robot import LEDController
 
 
 def test_led():
-    # Copy Codes/led.py alongside this script on the Pico.
     leds = LEDController()
     try:
         for color, turn_on, turn_off in (
