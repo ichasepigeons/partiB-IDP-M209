@@ -4,6 +4,7 @@ import machine
 from machine import Pin
 
 BUTTON_PIN = 11
+LED_PIN = 26
 DEBOUNCE_MS = 50
 
 robot = Robot(initial_heading=0)
@@ -32,17 +33,27 @@ def reset_irq(pin):
 
 
 def main():
+    side = 1
     robot.brake()
-    try:
-        robot.full_sequence(side=1)
-    finally:
-        robot.brake()
-        robot.leds.all_off()
-
+    
+    robot.idle()
+    robot.led.blink_yellow()
+    '''
+    robot.search_top_rack()
+    '''
+    
+    robot.go_to_rack(side)
+    polarity = robot.search_bottom_rack(side)
+    robot.deliver_box(side, polarity)
+    
+    robot.led.yellow_off()
+    robot.brake()
 
 if __name__ == "__main__":
     print("press to start")
+    robot.led.yellow_on()
     wait_for_press()
+    robot.led.yellow_off()
     wait_for_release() 
     button.irq(trigger=Pin.IRQ_FALLING, handler=reset_irq)
 
