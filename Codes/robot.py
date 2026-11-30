@@ -629,7 +629,6 @@ class HallSensor:
         self.state = self._classify(delta)
         return self.state
 
-<<<<<<< HEAD
 
 class LEDController:
 
@@ -700,7 +699,6 @@ class LEDController:
             "active_level": self._on,
             "yellow_blinking": self._blinking,
         }
-=======
 class IRSensor:
     def __init__(self, pin):
         self.pin = Pin(pin, Pin.IN, Pin.PULL_UP)
@@ -718,4 +716,3 @@ class IRSensor:
                 if edges >= min_edges:
                     return 1
         return 0
->>>>>>> a7446ca (added IRsensor class)
