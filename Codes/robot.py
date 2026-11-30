@@ -92,10 +92,6 @@ class Robot:
             self.motorL.Reverse(ROTATION_SPEED)
             self.motorR.Forward(ROTATION_SPEED)
 
-        # Move forward from junction so that it isn't double-counted
-        while self.edgeR.value() == 1:
-            self._follow_line_step(ROTATION_SPEED, 0.3 * ROTATION_SPEED)
-
         self.heading = (self.heading - 1) % 4 # zero (north) loops back to three (west)
 
     def turn_right(self):
@@ -112,8 +108,6 @@ class Robot:
             self.motorL.Forward(ROTATION_SPEED)
             self.motorR.Reverse(ROTATION_SPEED)
         print("Rotation complete")    
-        while self.edgeR.value() == 1:
-            self._follow_line_step(ROTATION_SPEED, 0.3 * ROTATION_SPEED)
 
         self.heading = (self.heading + 1) % 4 # three (west) loops back down to zero (north)
 
@@ -146,6 +140,10 @@ class Robot:
             self.turn_right()
         elif side == -1:
             self.turn_left()
+
+        # Move forward from junction so that it isn't double-counted
+        while self.edgeR.value() == 1:
+            self._follow_line_step(ROTATION_SPEED, 0.3 * ROTATION_SPEED)
 
     def follow_line_for(self, duration_ms, brake=False, speed=FORWARD_SPEED):
         time_start = time.ticks_ms()
@@ -200,10 +198,15 @@ class Robot:
 
         if bottom_floor: # Height of sensor must change to match height of box
             self.lifter.set_angle(35)
+            time.sleep(SERVO_SETTLE_OFFSET/1000)
         else:
-            self.lifter.set_angle(10)
+            self.lifter.set_angle(20)
+            time.sleep(SERVO_SETTLE_OFFSET/1000)
+            self.lifter.set_angle(0)
+            time.sleep(SERVO_SETTLE_OFFSET/1000)
 
-        time.sleep(1)
+
+        time.sleep(0.5)
         result = self.hallSensor.read()
         print(result)
         self.brake()
@@ -216,7 +219,7 @@ class Robot:
         if bottom_floor:
             self.lifter.set_angle(40)
         else:
-            self.lifter.set_angle(40)
+            self.lifter.set_angle(25)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
         self.pincher.set_angle(10)
@@ -256,26 +259,29 @@ class Robot:
 
     def idle(self):
         print("Moving servos to idle position")
-        self.pincher.set_angle(39)
+        self.pincher.set_angle(44)
         self.lifter.set_angle(50)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
+
+    def upright(self):
+        print("Lifting grabber to highest position")
+        self.lifter.set_angle(77)
+        self.pincher.set_angle(44)
+        time.sleep(SERVO_SETTLE_OFFSET / 1000)
+
     ######### BE VERY CAREFUL: SERVO FUNCTIONS ABOVE #########
 
-    def slow_approach(self, target_dist=100, speed = 40, bottom_floor = True):
+
+
+    def slow_approach(self, target_dist=100, speed = 40):
         distance = self.read_distance(20) 
-        if bottom_floor:
-            while distance > target_dist: # type: ignore
+        while distance > target_dist: # type: ignore
                 self._follow_line_step(speed, 0.3 * speed)
                 distance = self.read_distance(20) 
                 print(distance)
-        else:
-            if distance < 400:
-                while distance > 120: # type: ignore
-                    self._follow_line_step(speed, 0.3 * speed)
-                    distance = self.read_distance(20) 
         self.brake()
 
-    def search_rack(self, side: int, bottom_floor=True):
+    def search_bottom_rack(self, side: int):
         # assuming before first junction of rack area
         polarity = 0 
         rack = 0
@@ -284,15 +290,15 @@ class Robot:
             print(f"Turning in to rack {rack}")
             self.idle()
             self.follow_line_for(1000) # CALIBRATE THIS
-            self.slow_approach(bottom_floor = bottom_floor)
-            self.brake()
-            polarity = self.sniff(bottom_floor)
+            self.slow_approach()
+                    
+            polarity = self.sniff()
             print(polarity)
             time.sleep(1)
             if polarity == 1 or polarity == -1:
                 self.idle()
-                self.slow_approach(target_dist=55, bottom_floor=bottom_floor)
-                self.pickup(bottom_floor)
+                self.slow_approach(target_dist=45)
+                self.pickup()
 
             self.reverse_for(650)
             self.brake()
@@ -311,6 +317,69 @@ class Robot:
         self.follow_line_for(500)
         while rack > 0:
             self.follow_line_until_edge(-side)
+            self.follow_line_for(300)
+            rack -= 1
+            print(f"Currently at rack {rack}")
+
+        return polarity
+
+    def search_top_rack(self, reverse_order = False):
+        polarity = 0 
+        rack = 0
+        while rack < 6 and polarity == 0:
+            self.turn(1)
+            print(f"Turning in to rack {rack}")
+            self.idle()
+            self.follow_line_for(600) # CALIBRATE THIS
+            print(f"DONE MOVING, Distance = {self.distSensor.read()}")
+            if self.distSensor.read() < 200: #type: ignore
+                self.slow_approach(target_dist=130)
+                polarity = self.sniff(False)
+                print(polarity)
+                time.sleep(1)
+                if polarity == 1 or polarity == -1:
+                    self.idle()
+                    self.slow_approach(target_dist=45)
+                    self.pickup(False)
+
+            self.reverse_for(650)
+            self.brake()
+            self.turn_around()
+            self.follow_line_until_edge(1)
+            if polarity != 0: # If box already found, turn left and leave
+                self.turn(-1)
+                break
+
+            self.follow_line_for(900) # CALIBRATE THIS TOO 
+            self.brake()
+            self.idle()
+            if self.distSensor.read() < 200: #type: ignore
+                self.slow_approach(target_dist=130)
+                polarity = self.sniff(False)
+                print(polarity)
+                time.sleep(1)
+                if polarity == 1 or polarity == -1:
+                    self.idle()
+                    self.slow_approach(target_dist=80)
+                    self.pickup(False)
+
+            self.reverse_for(650)
+            self.brake()
+            self.turn_around()
+            self.follow_line_until_edge(1)
+
+            # Continue inwards if not found yet, turn to leave if found
+            if polarity != 0 or rack == 6:
+                self.turn(1)
+            else:
+                self.turn(-1)
+                self.follow_line_for(200)
+                self.follow_line_until_edge(1)
+                rack += 1
+
+        self.follow_line_for(500)
+        while rack > 0:
+            self.follow_line_until_edge(-1)
             self.follow_line_for(300)
             rack -= 1
             print(f"Currently at rack {rack}")

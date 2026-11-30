@@ -48,15 +48,16 @@ def reset_irq(pin):
 
 
 def main():
-    # robot.brake()
-    # print("starting")s
-    # robot.grabTest(+1)
-    # robot.brake()
     side = 1
     robot.brake()
+    
+    robot.idle()
+    robot.search_top_rack()
+    '''
     robot.go_to_rack(side)
-    polarity = robot.search_rack(side)
+    polarity = robot.search_bottom_rack(side)
     robot.deliver_box(side, polarity)
+    '''
     robot.brake()
 
 if __name__ == "__main__":
