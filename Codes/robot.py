@@ -73,10 +73,10 @@ class Robot:
         self.led = LEDController()
         self.irSensor = IRSensor(IR_PIN)
         self.heading = initial_heading
-        self.racks_cleared = [0,0,0,0] # Rack A bottom, Rack A top, Rack B top, Rack B bottom respectively. 1 = searched already
-        self.northFull = False # Keeps track of whether the first bay is full or not
-        self.southFull = False # 2nd bay not tracked since there are 2 boxes of each polarity
-
+        self.rackCleared = {1: False, -1: False} # 1 = rack A, -1 = rack B, BOTTOM RACKS ONLY (for deposit -> search shortcut)
+        self.bayFull = {1: False, -1: False} # Keeps track of whether the first bay is full or not. 
+        # Bay 2 not tracked since there are 2 boxes of each polarity. 1 = north bay, -1 = south bay
+        self.topClearedSide = 0 # 1 = rack A (ie left side), -1 = rack B (ie right side). 0 means didn't search top yet
         self.hallSensor.calibrate()
 
     def _follow_line_step(self, speed, k_p):
@@ -249,7 +249,7 @@ class Robot:
     ######### BE VERY CAREFUL: SERVO FUNCTIONS BELOW #########
     def sniff(self, bottom_floor=True):
         self.brake()
-        self.pincher.set_angle(0)
+        self.pincher.set_angle(4)
 
         if bottom_floor: # Height of sensor must change to match height of box
             self.lifter.set_angle(35)
@@ -373,8 +373,9 @@ class Robot:
             self.follow_line_until_edge(-side)
             self.brake()
 
-            if polarity != 0 or rack == 6:
+            if polarity != 0 or rack == 5:
                 self.turn(-side)
+                break
             else:
                 self.turn(side)
                 #self.follow_line_for(100)
@@ -388,16 +389,17 @@ class Robot:
             rack -= 1
             print(f"Currently at rack {rack}")
 
+        self.rackCleared[side] = True
         return polarity
 
-    def top_shelf_sequence(self, side): # Sequence for approaching, detecting, 
+    def top_shelf_sequence(self, side): # Sequence for approaching, detecting, & picking up box. +1 for Rack A, -1 for rack B
         polarity = 0
 
         self.follow_line_for(750) # CALIBRATE THIS
         self.brake()
         time.sleep(0.3)
-        print(f"DONE MOVING, Distance = {self.distSensor.read()}")
-        if self.distSensor.read() < 230: #type: ignore CALIBRATE THIS
+        print(f"DONE MOVING, Distance = {self.read_distance(20)}")
+        if self.read_distance(20) < 230: #type: ignore CALIBRATE THIS
             self.slow_approach(target_dist=105)
             polarity = self.sniff(False)
             print(polarity)
@@ -407,26 +409,26 @@ class Robot:
                 self.idle()
                 self.slow_approach(target_dist=50)
                 self.pickup(False)
-        if  polarity != 0:
+                self.topClearedSide = side
+        if polarity != 0:
             self.reverse_for(450)
         self.reverse_for(350) # Reverse sequence should be performed whether box is picked up or not
         self.brake()
-        self.turn_around(-side)
-        self.follow_line_until_edge(1)
+        self.turn_around(side)
+        self.follow_line_until_edge(side)
         self.brake()
 
         return polarity
 
 
-    def search_top_rack(self):
+    def search_top_rack(self): 
         polarity = 0 
         rack = 0
-        found_side = 0
         while rack < 6 and polarity == 0:
             self.idle()
             self.turn(1)
 
-            polarity = self.top_shelf_sequence(1)
+            polarity = self.top_shelf_sequence(-1)
 
             if polarity != 0: # If box already found, turn left and leave
                 self.turn(-1)
@@ -435,11 +437,12 @@ class Robot:
             self.idle()
             self.brake()
 
-            polarity = self.top_shelf_sequence(-1)
+            polarity = self.top_shelf_sequence(1)
 
             # Continue inwards if not found yet, turn to leave if found
-            if polarity != 0 or rack == 6:
+            if polarity != 0 or rack == 5:
                 self.turn(1)
+                break
             else:
                 self.turn(-1)
                 self.brake()
@@ -448,29 +451,48 @@ class Robot:
                 self.brake()
                 rack += 1
 
-        self.follow_line_for(100)
+        self.follow_line_for(300)
         while rack > 0:
             self.follow_line_until_edge(-1)
-            self.follow_line_for(200)
+            self.follow_line_for(300)
             rack -= 1
             print(f"Currently at rack {rack}")
 
         self.brake()
+        return polarity
 
-        return polarity, found_side
-
-    def search_top_rack_side(self, side):
+    def search_top_rack_side(self, side): # +1 for rack A, -1 for rack B (rack B is on the right this time)
         polarity = 0 
         rack = 0
-        while rack < 6:
-            self.follow_line_for(100)
+        while rack > 0: # Searches in reverse to save time since front-search was done beforehand
+            self.follow_line_for(300)
             self.follow_line_until_edge(side)
             rack += 1
+            print(f"Currently at rack {rack}")
+        self.brake() # Should be at rack 5 now
+
+        while rack >= 0 and polarity == 0: 
+            if rack == 5:
+                self.turn(-side)
+            else:
+                self.turn(side)
+            polarity = self.top_shelf_sequence(side)        
+            self.turn(side)
+            if rack > 0 and polarity == 0: # Shouldn't pass the final line before function ends
+                self.follow_line_until_edge(side)
+            else:
+                break # Skip rest of search sequence if box is found
+            self.brake()
+            rack -= 1
+
+        self.follow_line_for(300)
+        while rack > 0: # Exit sequence
+            self.follow_line_until_edge(-1)
+            self.follow_line_for(300)
+            rack -= 1
+            print(f"Currently at rack {rack}")
+
         self.brake()
-        self.turn(side)
-
-
-
 
     def deposit_sequence(self):
         self.follow_line_for(300)
@@ -483,17 +505,31 @@ class Robot:
         self.brake()
         self.idle()
 
-    def deliver_box(self, start_pos, polarity): # +1 for north bay/pole, -1 for south, 0 for upper floor
+    def deliver_box(self, start_pos, polarity, proceed = False): # +1 for north bay/pole, -1 for south, 0 for upper floor. Proceed brings robot to rack near bay instead of starting box
         if start_pos == polarity:
             self.follow_line_until_edge(-polarity) # ie Left if North, Right if South
-            self.turn(-polarity)
+            if self.bayFull[polarity] == True: # Skip bay 1 if full
+                self.follow_line_for(500)
+                self.follow_line_until_edge(-polarity)
+            self.turn(-polarity) # These will execute identically regardless
             self.deposit_sequence()
             self.turn(polarity)
             self.follow_line_for(500)
-            self.follow_line_until_edge(-polarity) # Ignore second bay
-            self.follow_line_for(500)
+            if self.bayFull[polarity] == False: # Skip bay 2 if didn't deliver there
+                self.follow_line_until_edge(-polarity)
+                self.follow_line_for(500)
 
-        if start_pos != polarity:
+        elif start_pos == 0: # If we're coming in from top floor
+            self.follow_line_for(500)
+            self.follow_line_until_edge(0) # Until starting box
+            self.follow_line_for(250)
+            self.follow_line_until_edge(0)
+            self.turn(polarity)
+            self.follow_line_for(150)
+            self.follow_line_until_edge(0)
+            self.follow_line_for(1000) # Left starting box
+
+        else: # If we're coming in from the opposite-side bottom rack
             for i in range(2): # Ignore 2 bays
                 self.follow_line_until_edge(polarity)
                 self.follow_line_for(400)
@@ -502,47 +538,45 @@ class Robot:
             self.follow_line_for(1000)
             for i in range(3): # Ignore starting box
                 self.follow_line_until_edge(polarity)
-                self.follow_line_for(400)
+                self.follow_line_for(400) # Left starting box
 
-            self.follow_line_until_edge(polarity)
+        if start_pos != polarity: # As long as you're coming from starting box, the following parts are identical
+            self.follow_line_until_edge(polarity) 
             self.turn(polarity)
-            self.follow_line_for(1000)
+            self.follow_line_for(1000) # We have reached delivery bay area
             
             self.follow_line_until_edge(polarity)
+            if self.bayFull[polarity] == False:
+                self.follow_line_for(500)
+                self.follow_line_until_edge(polarity)
             self.turn(polarity)
             self.deposit_sequence()
-            self.turn(polarity)
-            self.follow_line_for(1000)
 
-        if start_pos == 0:
-            self.follow_line_for(500)
-            self.follow_line_until_edge(0) # Until starting box
-            self.follow_line_for(250)
+            if proceed == True: # Shortcut, brings robot to rack A/B instead of starting box
+                self.turn(-polarity)
+                if self.bayFull[polarity] == True: # Skips bay 1 if we deposited into bay 2
+                    self.follow_line_for(500)
+                    self.follow_line_until_edge(polarity)
+                self.follow_line_for(500)
+                self.follow_line_until_edge(polarity) # We have reached rack
+            if proceed == False: # Takes robot out of loading bay area
+                self.turn(polarity)
+                if self.bayFull[polarity] == False: # Skips bay 2 if we didn't deposit there
+                    self.follow_line_for(500)
+                    self.follow_line_until_edge(-polarity)
+                self.follow_line_for(500) # Ready to move towards starting box
+
+        if proceed == False: # Return to starting box if our destination isn't rack A or B
+            self.follow_line_until_edge(-polarity)
+            self.turn(-polarity)
+            self.follow_line_for(1000)
             self.follow_line_until_edge(0)
-            self.turn(polarity)
-            self.follow_line_for(200)
-            self.follow_line_until_edge(0)
-            self.follow_line_for(1000) # Left starting box
+            self.follow_line_for(300)
+            self.follow_line_until_edge(-polarity)
+            self.turn(-polarity)
+            # Back to start pos, facing NORTH
 
-            self.follow_line_until_edge(polarity)
-            self.turn(polarity)
-            self.follow_line_for(1000)
-            
-            self.follow_line_until_edge(polarity)
-            self.turn(polarity)
-            self.deposit_sequence()
-            self.turn(polarity)
-            self.follow_line_for(1000)
-
-        # Return to starting box either way    
-        self.follow_line_until_edge(-polarity)
-        self.turn(-polarity)
-        self.follow_line_for(1000)
-        self.follow_line_until_edge(0)
-        self.follow_line_for(300)
-        self.follow_line_until_edge(-polarity)
-        self.turn(-polarity)
-        # Back to start pos, facing NORTH
+        self.bayFull[polarity] = True # Update at the very end since old state is useful for pathfinding logic
 
     def go_to_rack(self, end_pos): # +1 for rack A, -1 for rack B, 0 for upper rack
 
@@ -565,57 +599,6 @@ class Robot:
             self.irSensor.wait_light()
             self.follow_line_for(2000)
             self.follow_line_until_edge(0)
-
-    def full_sequence(self, side, bottom_floor=True):
-        if bottom_floor:
-            self.go_to_rack(side)
-            polarity = self.search_rack(side)
-            self.deliver_box(side, polarity)
-        else:
-            pass # Code for searching through upper rack necessary
-
-    def grabTest(self, side): # Start facing towards correct direction
-        self.idle()
-        self.follow_line_for(2000)
-        self.follow_line_until_edge(side)
-        self.turn(side)
-        self.follow_line_for(500)
-        for i in range(2):
-            self.follow_line_until_edge(side)
-            self.follow_line_for(500)
-        self.follow_line_until_edge(side)
-        self.turn(side)
-        self.follow_line_for(1500) # CALIBRATE THIS
-        polarity = self.sniff(bottom_floor=True)
-        if polarity == 1 or polarity == -1:
-            self.idle()
-            self.follow_line_for(350)
-            self.pickup(bottom_floor=True)
-        self.reverse_for(650)
-        self.turn_around()
-        self.follow_line_until_edge(0)
-        self.turn(-side)
-        self.follow_line_for(500)
-        self.follow_line_until_edge(-side)
-        self.turn(-side)
-        self.follow_line_for(300)
-        self.follow_line_until_edge(0)
-        self.reverse_for(1000) # CALIBRATE THIS
-        self.putdown()
-        self.reverse_for(500)
-        self.reverse_until_junction()
-        self.brake()
-        self.idle()
-        self.turn(side)
-        self.follow_line_for(500)
-        self.follow_line_until_edge(-side)
-        self.follow_line_for(500)
-        self.follow_line_until_edge(-side)
-        self.turn(-side)
-        self.follow_line_for(1000)
-        self.follow_line_until_edge(0)
-        self.follow_line_for(750)
-        self.brake()
 
     def read_distance(self, t_window: int): # Returns average distance over time t_window in mm
         total = 0
