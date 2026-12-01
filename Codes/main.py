@@ -37,16 +37,9 @@ def main():
     robot.brake()
     
     robot.led.blink_yellow()
-    robot.go_to_rack(0)
-    robot.search_top_rack()
-    
-    '''
-    robot.go_to_rack(side)
-    polarity = robot.search_bottom_rack(side)
-    robot.deliver_box(side, polarity)
-    '''
-    
+    robot.competition_2()
     robot.led.yellow_off()
+
     robot.brake()
 
 if __name__ == "__main__":
