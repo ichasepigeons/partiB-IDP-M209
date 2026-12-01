@@ -493,7 +493,8 @@ class Robot:
             print(f"Currently at rack {rack}")
 
         self.brake()
-
+        return polarity 
+    
     def deposit_sequence(self):
         self.follow_line_for(300)
         self.follow_line_until_edge(0)
@@ -599,6 +600,72 @@ class Robot:
             self.irSensor.wait_light()
             self.follow_line_for(2000)
             self.follow_line_until_edge(0)
+
+    def competition_1(self): # B bottom -> A bottom -> Top -> Top
+        time_start = time.ticks_ms()
+        # Reset state
+        self.heading = NORTH
+        self.rackCleared = {1: False, -1: False}
+        self.bayFull = {1: False, -1: False}
+        self.topClearedSide = 0
+
+        self.go_to_rack(-1) # rack B
+        polarity = self.search_bottom_rack(-1)
+        if polarity == 1:
+            self.deliver_box(-1, polarity, proceed=True) # continue to rack A without returning to start
+            polarity = self.search_bottom_rack(1)
+            self.deliver_box(1, polarity)
+        elif polarity == -1:
+            self.deliver_box(-1, polarity)
+            self.go_to_rack(1) # go to rack A from starting box
+            polarity = self.search_bottom_rack(1)
+            self.deliver_box(1, polarity)
+
+        # THE HALFWAY MARK HAS BEEN ATTAINED. 2/4 boxes
+
+        self.go_to_rack(0)
+        polarity = self.search_top_rack()
+        self.deliver_box(0, polarity)
+        self.go_to_rack(0)
+        polarity = self.search_top_rack_side(-self.topClearedSide) # Only search the rack on the top floor that we didn't take a box from yet
+        self.deliver_box(0, polarity)
+
+        if time.ticks_diff(time.ticks_ms(), time_start) < 4 * 60 * 1000: # if less than 4 minutes were spent
+            self.competition_1() # Recursively call competition_1 if there's time left 
+
+    def competition_2(self): # Top -> wherever it deposits -> other bottom (if on the way) OR top again -> top again OR other bottom
+        # Best case: Top north -> bottom A north -> starting box -> top south -> bottom B south -> end
+        # Worst case: Top north -> bottom A south -> bottom B north -> deliver to north -> starting box -> top south -> deliver to south -> end
+        # Reset state
+        time_start = time.ticks_ms()
+        self.heading = NORTH
+        self.rackCleared = {1: False, -1: False}
+        self.bayFull = {1: False, -1: False}
+        self.topClearedSide = 0
+
+        self.go_to_rack(0)
+        polarity = self.search_top_rack()
+        self.deliver_box(0, polarity, proceed=True) # continue searching rack at delivered location regardless
+        start_pos = polarity
+        polarity = self.search_bottom_rack(polarity)
+        self.deliver_box(start_pos, polarity, proceed = (not self.rackCleared[polarity])) # proceed again if we're at an unsearched rack
+        if not self.rackCleared[polarity]: # if the rack we're at hasn't been searched yet
+            start_pos = polarity
+            polarity = self.search_bottom_rack(polarity)
+            self.deliver_box(start_pos, polarity) # return to starting box here
+            self.go_to_rack(0)
+            polarity = self.search_top_rack_side(-self.topClearedSide)
+            self.deliver_box(0, polarity)
+        else:
+            self.go_to_rack(0) # Go to top rack as 3rd box in this scenario
+            polarity = self.search_top_rack_side(-self.topClearedSide)
+            self.deliver_box(0, polarity, proceed=True) # Since the last 2 boxes were the same pole, guaranteed to go to unsearched rack for delivery
+            start_pos = polarity
+            polarity = self.search_bottom_rack(polarity)
+            self.deliver_box(start_pos, polarity)
+
+        if time.ticks_diff(time.ticks_ms(), time_start) < 4 * 60 * 1000: # if less than 4 minutes were spent
+            self.competition_2() # Recursively call competition_2 if there's time left 
 
     def read_distance(self, t_window: int): # Returns average distance over time t_window in mm
         total = 0
