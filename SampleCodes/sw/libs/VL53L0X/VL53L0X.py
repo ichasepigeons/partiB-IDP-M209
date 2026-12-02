@@ -103,10 +103,13 @@ ALGO_PHASECAL_LIM = 0x30
 ALGO_PHASECAL_CONFIG_TIMEOUT = 0x30
 
 
+# Raised when a sensor operation does not complete before the timeout.
 class TimeoutError(RuntimeError):
     pass
 
 
+# Pass an I2C bus; read() returns a distance in millimetres.
+# Use start() and stop() around repeated readings for continuous ranging.
 class VL53L0X:
     def __init__(self, i2c, address=0x29):
         self.i2c = i2c
