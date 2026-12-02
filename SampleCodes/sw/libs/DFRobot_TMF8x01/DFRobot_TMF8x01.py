@@ -707,6 +707,7 @@ class DFRobot_TMF8x01:
 
 
 
+# TMF8801 model settings and firmware for the shared distance sensor driver.
 class DFRobot_TMF8801(DFRobot_TMF8x01):
   def __init__(self, i2c_bus, i2c_address=0x41):
     self._calib_data = [0x41,0x57,0x01,0xFD,0x04,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x04]
@@ -728,6 +729,7 @@ class DFRobot_TMF8801(DFRobot_TMF8x01):
     return self._set_caibration_mode(calib_m)
 
 
+# TMF8701 model settings, with proximity, distance and combined ranging modes.
 class DFRobot_TMF8701(DFRobot_TMF8x01):
   def __init__(self, i2c_bus, i2c_address=0x41):
     self._calib_data = [0x41,0x57,0x01,0xFD,0x04,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x04]

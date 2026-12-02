@@ -1,5 +1,6 @@
 import struct
 
+# Pass an I2C bus to read decoded text with poll(), which returns None if empty.
 class TinyCodeReader:
     # The code reader has the I2C ID of hex 0c, or decimal 12.
     TINY_CODE_READER_I2C_ADDRESS = 0x0C
