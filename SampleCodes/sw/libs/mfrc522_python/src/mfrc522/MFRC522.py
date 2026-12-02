@@ -1,3 +1,4 @@
+# Pass an I2C bus and address to communicate with RFID cards and tags.
 class MFRC522:
     MFRC522_addr = 0x28  # =40
 

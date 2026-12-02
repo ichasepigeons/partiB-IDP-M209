@@ -20,6 +20,8 @@ LED_PINS = {
 BLINK_FREQ_HZ = 2
 
 
+# Calibrate with no magnet, then read() returns (raw ADC, change, state).
+# The state is a string: POSITIVE, NEGATIVE or NO_MAGNET.
 class HallSensor:
     def __init__(
         self,
