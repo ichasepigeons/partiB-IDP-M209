@@ -961,7 +961,10 @@ class IRSensor:
         self.pin = Pin(pin, Pin.IN, Pin.PULL_UP)
 
     def wait_light(self, timeout_ms=10000, min_edges=6):
-        # Square wave = repeated toggling; return 1 once transition seen, 0 on timeout
+        # Wait up to timeout_ms for high, then start a new timeout to wait for low.
+        # Return 1 on low in the second stage, or 0 if that stage times out.
+        # An input held low returns 1 after the first stage times out.
+        # min_edges is accepted for compatibility but is not used here.
         start = time.ticks_ms()
         while self.pin.value() == 0 and time.ticks_diff(time.ticks_ms(), start) < timeout_ms:
             pass
