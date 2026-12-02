@@ -64,6 +64,7 @@ class Robot:
         self.motorR = Motor(dirPin=MOTOR4_DIR, PWMPin=MOTOR4_PWM)
         self.lifter = Servo(SERVO1)
         self.pincher = Servo(SERVO2)
+        # Inner sensors steer along the line; outer sensors detect junctions.
         self.midL = Pin(MID_LEFT, Pin.IN, Pin.PULL_UP)
         self.midR = Pin(MID_RIGHT, Pin.IN, Pin.PULL_UP)
         self.edgeL = Pin(EDGE_LEFT, Pin.IN, Pin.PULL_UP)
@@ -763,8 +764,10 @@ class Motor:
         self.mDir.value(1)
         self.pwm.duty_u16(int(65535 * bounded_speed / 100))
 
+# Set up the VL53L0X distance sensor and return distances in millimetres.
 class DistanceSensor:
     def __init__(self, sda_pin, scl_pin, address=0x29, *, bus_id=0):
+        # Use the supplied GPIO numbers for the 100 kHz I2C bus.
         freq_hz = 100000
         i2c = I2C(
             bus_id,
@@ -773,6 +776,7 @@ class DistanceSensor:
             freq=freq_hz,
         )
 
+        # Give the sensor time to power up, then check that it responds.
         time.sleep(0.1)
         devices = i2c.scan()
         detected = address in devices
@@ -783,20 +787,26 @@ class DistanceSensor:
             )
 
         self.sensor = VL53L0X(i2c, address=address)
+        # Set the laser pulse periods for the pre-range and final-range steps.
         for period_type, period_pclks in zip(self.sensor.vcsel_period_type, (18, 14)):
             calibrated = self.sensor.set_Vcsel_pulse_period(period_type, period_pclks)
             if not calibrated:
                 raise RuntimeError(f"VL53L0X {period_type} calibration failed")
 
     def start(self):
+        # Start continuous measurements before taking a series of readings.
         self.sensor.start()
 
     def read(self):
+        # Wait for the next measurement and return its distance in mm.
+        # The driver raises TimeoutError if the sensor does not respond in time.
         return self.sensor.read()
 
     def stop(self):
+        # Stop continuous measurements when the caller has finished reading.
         self.sensor.stop()
 
+# Detect magnetic polarity from the Hall sensor voltage relative to a baseline.
 class HallSensor:
     def __init__(
         self,
@@ -810,14 +820,17 @@ class HallSensor:
     ):
         self.adc = ADC(Pin(pin))
         self.vref = vref
+        # Thresholds are supplied in volts, but ADC readings use 0 to 65535.
         self.on_counts = int(threshold_on / vref * 65535)
         self.off_counts = int(threshold_off / vref * 65535)
         self.samples = samples
         self.sample_delay_ms = sample_delay_ms
         self.baseline = None
+        # 1 = north, -1 = south, 0 = no magnet detected.
         self.state = 0
 
     def read_filtered(self):
+        # Take several ADC readings and return the middle value to reduce noise.
         values = []
         for _ in range(self.samples):
             values.append(self.adc.read_u16())
@@ -828,9 +841,11 @@ class HallSensor:
         return values[len(values) // 2]
 
     def calibrate(self):
+        # Measure the resting voltage with no magnet near the sensor.
         print("Remove magnets from sensor.")
         time.sleep(2)
 
+        # Average 30 filtered readings to set the zero-field baseline.
         readings = [self.read_filtered() for _ in range(30)]
         self.baseline = sum(readings) / len(readings)
         self.state = 0
@@ -840,10 +855,13 @@ class HallSensor:
         return self.baseline
 
     def _classify(self, delta):
+        # Keep the current polarity while the signal exceeds its off threshold.
+        # Separate on/off thresholds allow hysteresis when configured differently.
         if self.state == 1 and delta > self.off_counts:
             return 1
         if self.state == -1 and delta < -self.off_counts:
             return -1
+        # A positive change gives north, a negative change gives south.
         if delta > self.on_counts:
             return 1
         if delta < -self.on_counts:
@@ -851,11 +869,13 @@ class HallSensor:
         return 0
 
     def read(self):
+        # Calibrate first so that voltage changes can be compared with no magnet.
         if self.baseline is None:
             raise RuntimeError("calibrate() must be called before read()")
 
         raw = self.read_filtered()
         delta = raw - self.baseline
+        # Save the result so the next reading can use the previous polarity.
         self.state = self._classify(delta)
         return self.state
 
@@ -929,12 +949,17 @@ class LEDController:
             "yellow_blinking": self._blinking,
         }
 
+# Watch the digital IR receiver for the changing signal from the traffic light.
 class IRSensor:
     def __init__(self, pin):
+        # Keep the input high when the receiver is not pulling the pin low.
         self.pin = Pin(pin, Pin.IN, Pin.PULL_UP)
 
     def wait_light(self, timeout_ms=10000, min_edges=6):
-        # Square wave = repeated toggling; return 1 once transition seen, 0 on timeout
+        # Wait up to timeout_ms for high, then start a new timeout to wait for low.
+        # Return 1 on low in the second stage, or 0 if that stage times out.
+        # An input held low returns 1 after the first stage times out.
+        # min_edges is accepted for compatibility but is not used here.
         start = time.ticks_ms()
         while self.pin.value() == 0 and time.ticks_diff(time.ticks_ms(), start) < timeout_ms:
             pass

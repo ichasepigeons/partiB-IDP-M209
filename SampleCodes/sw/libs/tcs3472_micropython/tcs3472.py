@@ -7,6 +7,8 @@
 
 import struct
 
+# Pass an I2C bus; raw() returns clear, red, green and blue light readings.
+# rgb() multiplies the colour-to-clear ratios by 255.
 class tcs3472:
     def __init__(self, bus, address=0x29):
         self._bus = bus

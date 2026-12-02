@@ -16,6 +16,7 @@ PROX_CURRENT_REG = 0x89
 INTERRUPT_CTRL_REG = 0x8B
 
 
+# Pass an I2C bus; read_proximity() returns the raw proximity count.
 class VCNL4010:
 
     def __init__(self, i2c, addr=VCNL4010_I2C_ADDRESS):
