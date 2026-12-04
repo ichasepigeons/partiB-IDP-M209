@@ -103,16 +103,12 @@ ALGO_PHASECAL_LIM = 0x30
 ALGO_PHASECAL_CONFIG_TIMEOUT = 0x30
 
 
-# Raised when the sensor does not finish an operation before the timeout.
 class TimeoutError(RuntimeError):
     pass
 
 
-# Low-level I2C driver for the VL53L0X time-of-flight distance sensor.
-# Robot code normally accesses this through DistanceSensor in robot.py.
 class VL53L0X:
     def __init__(self, i2c, address=0x29):
-        # Initialise the hardware and store the settings used by later methods.
         self.i2c = i2c
         self.address = address
         self.init()
@@ -136,7 +132,6 @@ class VL53L0X:
         self.vcsel_period_type = ["VcselPeriodPreRange", "VcselPeriodFinalRange"]
 
     def _registers(self, register, values=None, struct='B'):
-        # Read a tuple of values, or pack and write the supplied values over I2C.
         if values is None:
             size = ustruct.calcsize(struct)
             data = self.i2c.readfrom_mem(self.address, register, size)
@@ -146,13 +141,11 @@ class VL53L0X:
         self.i2c.writeto_mem(self.address, register, data)
 
     def _register(self, register, value=None, struct='B'):
-        # Read or write one register value using the requested data format.
         if value is None:
             return self._registers(register, struct=struct)[0]
         self._registers(register, (value,), struct=struct)
 
     def _flag(self, register=0x00, bit=0, value=None):
-        # Read or change one bit while preserving the other bits in the register.
         data = self._register(register)
         mask = 1 << bit
         if value is None:
@@ -164,12 +157,10 @@ class VL53L0X:
         self._register(register, data)
 
     def _config(self, *config):
-        # Apply a sequence of register/value pairs in the supplied order.
         for register, value in config:
             self._register(register, value)
 
     def init(self, power2v8=True):
-        # Configure power, detector settings and the sensor calibration sequence.
         self._flag(_EXTSUP_HV, 0, power2v8)
 
         # I2C standard mode
@@ -331,7 +322,6 @@ class VL53L0X:
         self._register(_SYSTEM_SEQUENCE, 0xe8)
 
     def _spad_info(self):
-        # Read the number and type of reference SPADs (light-sensitive detectors).
         self._config(
             (0x80, 0x01),
             (0xff, 0x01),
@@ -376,7 +366,6 @@ class VL53L0X:
         return count, is_aperture
 
     def _calibrate(self, vhv_init_byte):
-        # Run a reference calibration and wait up to about one second for it.
         self.last_calibration_status = None
         self._register(_SYSRANGE_START, 0x01 | vhv_init_byte)
         try:
@@ -387,14 +376,12 @@ class VL53L0X:
                 utime.sleep_ms(1)
             raise TimeoutError("VL53L0X calibration timed out")
         finally:
-            # Clear the interrupt and stop calibration even if it times out.
             try:
                 self._register(_INTERRUPT_CLEAR, 0x01)
             finally:
                 self._register(_SYSRANGE_START, 0x00)
 
     def start(self, period=0):
-        # Start continuous ranging. Zero runs back-to-back, otherwise period is ms.
         self._config(
             (0x80, 0x01),
             (0xFF, 0x01),
@@ -415,7 +402,6 @@ class VL53L0X:
         self._started = True
 
     def stop(self):
-        # Stop continuous ranging and let read() use single measurements again.
         self._register(_SYSRANGE_START, 0x01)
         self._config(
             (0xFF, 0x01),
@@ -427,7 +413,6 @@ class VL53L0X:
         self._started = False
 
     def read(self):
-        # Return distance in mm. Without start(), trigger a single measurement.
         if not self._started:
             self._config(
                 (0x80, 0x01),
@@ -445,7 +430,6 @@ class VL53L0X:
                 utime.sleep_ms(1)
             else:
                 raise TimeoutError()
-        # Wait for the measurement-ready interrupt before reading the result.
         for timeout in range(_IO_TIMEOUT):
             if self._register(_RESULT_INTERRUPT_STATUS) & 0x07:
                 break
@@ -453,28 +437,22 @@ class VL53L0X:
         else:
             raise TimeoutError()
         value = self._register(_RESULT_RANGE_STATUS + 10, struct='>H')
-        # Acknowledge this result so the next measurement can become ready.
         self._register(_INTERRUPT_CLEAR, 0x01)
         return value
 
     def set_signal_rate_limit(self, limit_Mcps):
-        # Set the minimum return signal rate in millions of counts per second.
         if limit_Mcps < 0 or limit_Mcps > 511.99:
             return False
         self._register(0x44, limit_Mcps * (1 << 7))
         return True
 
     def decode_Vcsel_period(self, reg_val):
-        # Convert a laser pulse-period register value to pulse clocks.
         return (((reg_val) + 1) << 1)
 
     def encode_Vcsel_period(self, period_pclks):
-        # Convert laser pulse clocks to the value stored by the sensor.
         return (((period_pclks) >> 1) - 1)
 
     def set_Vcsel_pulse_period(self, type, period_pclks):
-        # Set the pre-range or final-range laser period and update its timeouts.
-        # Return False for unsupported settings or a failed calibration.
         vcsel_period_reg = self.encode_Vcsel_period(period_pclks)
 
         self.get_sequence_step_enables()
@@ -557,7 +535,6 @@ class VL53L0X:
 
         if self.measurement_timing_budget_us and not self.set_measurement_timing_budget(self.measurement_timing_budget_us):
             return False
-        # Recalibrate after changing the pulse period, then restore the sequence.
         sequence_config = self._register(SYSTEM_SEQUENCE_CONFIG)
         try:
             self._register(SYSTEM_SEQUENCE_CONFIG, 0x02)
@@ -566,7 +543,6 @@ class VL53L0X:
             self._register(SYSTEM_SEQUENCE_CONFIG, sequence_config)
 
     def get_sequence_step_enables(self):
-        # Record which measurement steps are enabled in the sensor sequence.
         sequence_config = self._register(0x01)
 
         self.enables["tcc"] = (sequence_config >> 4) & 0x1
@@ -576,7 +552,6 @@ class VL53L0X:
         self.enables["final_range"] = (sequence_config >> 7) & 0x1
 
     def get_vcsel_pulse_period(self, type):
-        # Return the selected laser pulse period in pulse clocks, or 255 if unknown.
         if type == self.vcsel_period_type[0]:
             return self.decode_Vcsel_period(self._register(PRE_RANGE_CONFIG_VCSEL_PERIOD))
         elif type == self.vcsel_period_type[1]:
@@ -585,7 +560,6 @@ class VL53L0X:
             return 255
 
     def get_sequence_step_timeouts(self):
-        # Read each step's timeout in macro clocks and convert it to microseconds.
         self.timeouts["pre_range_vcsel_period_pclks"] = self.get_vcsel_pulse_period(self.vcsel_period_type[0])
         self.timeouts["msrc_dss_tcc_mclks"] = int(self._register(MSRC_CONFIG_TIMEOUT_MACROP)) + 1
         self.timeouts["msrc_dss_tcc_us"] = self.timeout_Mclks_to_microseconds(self.timeouts["msrc_dss_tcc_mclks"],
@@ -605,25 +579,20 @@ class VL53L0X:
                                                                                  "final_range_vcsel_period_pclks"])
 
     def timeout_Mclks_to_microseconds(self, timeout_period_mclks, vcsel_period_pclks):
-        # Convert a timeout from sensor macro clocks to microseconds.
         macro_period_ns = self.calc_macro_period(vcsel_period_pclks)
         return ((timeout_period_mclks * macro_period_ns) + (macro_period_ns / 2)) / 1000
 
     def timeout_microseconds_to_Mclks(self, timeout_period_us, vcsel_period_pclks):
-        # Convert a timeout from microseconds to sensor macro clocks.
         macro_period_ns = self.calc_macro_period(vcsel_period_pclks)
         return (((timeout_period_us * 1000) + (macro_period_ns / 2)) / macro_period_ns)
 
     def calc_macro_period(self, vcsel_period_pclks):
-        # Calculate the duration of one macro clock in nanoseconds.
         return (((2304 * (vcsel_period_pclks) * 1655) + 500) / 1000)
 
     def decode_timeout(self, reg_val):
-        # Unpack the sensor's timeout format into a number of macro clocks.
         return ((reg_val & 0x00FF) << ((reg_val & 0xFF00) >> 8)) + 1
 
     def encode_timeout(self, timeout_mclks):
-        # Pack a number of macro clocks into the sensor's timeout format.
         timeout_mclks = int(timeout_mclks)
         ls_byte = 0
         ms_byte = 0
@@ -639,8 +608,6 @@ class VL53L0X:
             return 0
 
     def set_measurement_timing_budget(self, budget_us):
-        # Share the total measurement time between the enabled sensor steps.
-        # Return False if the budget is below 20 ms or cannot fit those steps.
         start_overhead = 1320
         end_overhead = 960
         msrc_overhead = 660
@@ -681,7 +648,6 @@ class VL53L0X:
         return True
 
     def perform_single_ref_calibration(self, vhv_init_byte):
-        # Run one reference calibration and return whether it completed in time.
         try:
             self._calibrate(vhv_init_byte)
         except TimeoutError:

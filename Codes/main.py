@@ -1,13 +1,29 @@
+from state import *
 from robot import Robot
 import time
 import machine
-from machine import Pin
+from machine import Pin, Timer
 
 BUTTON_PIN = 11
 LED_PIN = 26
 DEBOUNCE_MS = 50
 
+led = Pin(LED_PIN, Pin.OUT, value=0)
+led_timer = Timer()
+
+
+def led_blink(period_ms):
+    led_timer.init(period=period_ms, mode=Timer.PERIODIC, callback=lambda t: led.toggle())
+
+
+def led_off():
+    led_timer.deinit()
+    led.value(0)
+
+
+led_blink(100)  # Robot() calibrates the hall sensor
 robot = Robot(initial_heading=0)
+led_off()
 button = Pin(BUTTON_PIN, Pin.IN, Pin.PULL_UP)  # Button to GND: pressed = 0
 
 
