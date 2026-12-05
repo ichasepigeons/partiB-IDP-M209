@@ -723,16 +723,19 @@ class Robot:
         average_mm = total / readings
         return average_mm
 
+# Drives the lift or gripper servo with an angle command over PWM.
 class Servo:
     MIN_DUTY = 1638 # 0°
     MID_DUTY = 4915 # 135°
     MAX_DUTY = 8192 # 270°
 
     def __init__(self, ServoPin):
+        # Configure a PWM output for the servo control signal.
         self.servo = PWM(ServoPin)
         self.servo.freq(50)  # 50 Hz for servo
 
     def set_angle(self, angle):
+       # Limit the command to 0–90° and map it to the servo's duty scale.
        if angle < 0:
            angle = 0
        if angle > 90: # Capped at 90 for safety purposes
@@ -741,30 +744,37 @@ class Servo:
        duty = int(Servo.MIN_DUTY + (angle / 270) * (Servo.MAX_DUTY - Servo.MIN_DUTY))
        self.servo.duty_u16(duty)
 
+# Drives one wheel using a direction pin and a PWM duty command.
 class Motor:
     def __init__(self, dirPin, PWMPin):
+        # Initialise the motor output with zero duty.
         self.mDir = Pin(dirPin, Pin.OUT)  # set motor direction pin
         self.pwm = PWM(Pin(PWMPin))  # set motor pwm pin
         self.pwm.freq(1000)  # set PWM frequency
         self.pwm.duty_u16(0)  # set duty cycle - 0=off
         
     def off(self):
+        # Remove the drive command by setting duty to zero.
         self.pwm.duty_u16(0)
         
     def Forward(self, speed=100):
-        bounded_speed = max(0, min(100, speed)) # 0 < speed < 100
+        # Select forward and clamp the requested duty percentage to 0–100.
+        bounded_speed = max(0, min(100, speed))
 
         self.mDir.value(0)                     # forward = 0, reverse = 1 motor
         self.pwm.duty_u16(int(65535 * bounded_speed / 100))  # speed range 0-100 motor
 
     def Reverse(self, speed=100):
+        # Select reverse and clamp the requested duty percentage to 0–100.
         bounded_speed = max(0, min(100, speed))
         
         self.mDir.value(1)
         self.pwm.duty_u16(int(65535 * bounded_speed / 100))
 
+# Provides distance readings from the VL53L0X time-of-flight sensor.
 class DistanceSensor:
     def __init__(self, sda_pin, scl_pin, address=0x29, *, bus_id=0):
+        # Open the I²C bus and verify that the sensor responds before calibration.
         freq_hz = 100000
         i2c = I2C(
             bus_id,
@@ -783,20 +793,25 @@ class DistanceSensor:
             )
 
         self.sensor = VL53L0X(i2c, address=address)
+        # Set the pre-range and final-range pulse periods in pulse clocks.
         for period_type, period_pclks in zip(self.sensor.vcsel_period_type, (18, 14)):
             calibrated = self.sensor.set_Vcsel_pulse_period(period_type, period_pclks)
             if not calibrated:
                 raise RuntimeError(f"VL53L0X {period_type} calibration failed")
 
     def start(self):
+        # Start continuous ranging for repeated reads.
         self.sensor.start()
 
     def read(self):
+        # Return a distance in millimetres, triggering a single reading if idle.
         return self.sensor.read()
 
     def stop(self):
+        # End continuous ranging after the sampling window.
         self.sensor.stop()
 
+# Identifies magnetic polarity from the Hall voltage relative to a magnet-free baseline.
 class HallSensor:
     def __init__(
         self,
@@ -808,6 +823,7 @@ class HallSensor:
         samples=SAMPLES,
         sample_delay_ms=SAMPLE_DELAY_MS,
     ):
+        # Convert the voltage thresholds to the scale returned by read_u16().
         self.adc = ADC(Pin(pin))
         self.vref = vref
         self.on_counts = int(threshold_on / vref * 65535)
@@ -818,6 +834,7 @@ class HallSensor:
         self.state = 0
 
     def read_filtered(self):
+        # Take spaced ADC samples and return the middle value after sorting.
         values = []
         for _ in range(self.samples):
             values.append(self.adc.read_u16())
@@ -828,6 +845,7 @@ class HallSensor:
         return values[len(values) // 2]
 
     def calibrate(self):
+        # Allow time to remove magnets, then average 30 filtered readings.
         print("Remove magnets from sensor.")
         time.sleep(2)
 
@@ -840,6 +858,7 @@ class HallSensor:
         return self.baseline
 
     def _classify(self, delta):
+        # Use the off threshold to retain a pole and the on threshold to detect one.
         if self.state == 1 and delta > self.off_counts:
             return 1
         if self.state == -1 and delta < -self.off_counts:
@@ -851,6 +870,7 @@ class HallSensor:
         return 0
 
     def read(self):
+        # Report +1 for north, -1 for south, or 0 for no detected pole.
         if self.baseline is None:
             raise RuntimeError("calibrate() must be called before read()")
 
@@ -859,9 +879,11 @@ class HallSensor:
         self.state = self._classify(delta)
         return self.state
 
+# Controls the red and green polarity LEDs and the yellow status LED.
 class LEDController:
 
     def __init__(self, active_high=True):
+        # Initialise all outputs to the off level for the configured polarity.
         self._on = int(active_high)
         self._off = 1 - self._on
         self._red = Pin(RED_LED_PIN, Pin.OUT, value=self._off)
@@ -871,35 +893,44 @@ class LEDController:
         self._blinking = False
 
     def red_on(self):
+        # Drive red to its active level.
         self._red.value(self._on)
 
     def red_off(self):
+        # Drive red to its inactive level.
         self._red.value(self._off)
 
     def yellow_on(self):
+        # Cancel blinking and hold yellow on.
         self._stop_blink()
         self._yellow.value(self._on)
 
     def yellow_off(self):
+        # Cancel blinking and hold yellow off.
         self._stop_blink()
         self._yellow.value(self._off)
 
     def green_on(self):
+        # Drive green to its active level.
         self._green.value(self._on)
 
     def green_off(self):
+        # Drive green to its inactive level.
         self._green.value(self._off)
 
     def _stop_blink(self):
+        # Clear the blinking flag before stopping the timer.
         if self._blinking:
             self._blinking = False
             self._timer.deinit()
 
     def _toggle_yellow(self, timer):
+        # Ignore timer callbacks after blinking has been cancelled.
         if self._blinking:
             self._yellow.toggle()
 
     def blink_yellow(self):
+        # Start with yellow on, then toggle it every 500 ms.
         if self._blinking:
             return
         self._yellow.value(self._on)
@@ -907,6 +938,7 @@ class LEDController:
         self._timer.init(period=500, mode=Timer.PERIODIC, callback=self._toggle_yellow)
 
     def show_polarity(self, polarity):
+        # Clear both indicators, then light red for +1 or green for -1.
         self.red_off()
         self.green_off()
         if polarity == 1:
@@ -915,6 +947,7 @@ class LEDController:
             self.green_on()
 
     def all_off(self):
+        # Stop the yellow timer and switch off all three LEDs.
         self.yellow_off()
         self.red_off()
         self.green_off()
@@ -929,12 +962,16 @@ class LEDController:
             "yellow_blinking": self._blinking,
         }
 
+# Reads the digital IR receiver for the competition traffic light.
 class IRSensor:
     def __init__(self, pin):
+        # Use a pull-up so the undriven input reads high.
         self.pin = Pin(pin, Pin.IN, Pin.PULL_UP)
 
-    def wait_light(self, timeout_ms=10000, min_edges=6):
-        # Square wave = repeated toggling; return 1 once transition seen, 0 on timeout
+    def wait_light(self, timeout_ms=10000):
+        # Wait up to timeout_ms for high, then start a fresh window to look for low.
+        # Return 1 on any low in the second window, including an input held low.
+        # Return 0 if that window expires.
         start = time.ticks_ms()
         while self.pin.value() == 0 and time.ticks_diff(time.ticks_ms(), start) < timeout_ms:
             pass
