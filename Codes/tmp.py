@@ -1,3 +1,5 @@
+# File for testing button, unused in final code
+
 import time
 from machine import Pin
 

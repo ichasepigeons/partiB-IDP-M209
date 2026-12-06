@@ -24,7 +24,7 @@ An instance of `Robot` wraps all internal states and logic for the physical robo
 | Left motor direction / PWM | GP4 / GP5 |
 | Right motor direction / PWM | GP7 / GP6 |
 | Lift / gripper servo PWM (`SERVO1` / `SERVO2`) | GP15 / GP13 |
-| VL53L0X SDA / SCL (`I2C0`, 100 kHz) | GP8 / GP9 |
+| VL53L0X distance sensor SDA / SCL (`I2C0`, 100 kHz) | GP8 / GP9 |
 | Red / yellow / green LEDs | GP22 / GP26 / GP27 |
 | Infrared receiver | GP14 |
 | Hall sensor analogue input | GP28 |
