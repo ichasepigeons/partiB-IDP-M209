@@ -65,50 +65,11 @@ These are GPIO numbers, NOT the numbers shown on PicoBot; convert them appropria
 | `competition_2()` | Runs the final faster competition sequence: prioritises the top rack, uses detected polarity and rack-cleared state to choose later bottom/top searches, and performs a final top floor search if time permits. |
 | `read_distance(t_window)` | Returns the average of distance samples collected for at least `t_window` milliseconds. |
 
-### Final competition flowchart
+### State variables
 
-In the final competition, we used the `competition_2()` procedure. Here a flowchart of the procedure is given. 
-`competition_2()` searches the top rack first and uses the polarity of each box to select its delivery bay. After the second pickup, the route depends on whether the lower rack beside that box's delivery bay has already been searched. [Route source](robot.py#L659)
-
-```mermaid
-flowchart TD
-    start(["Enter competition_2()"])
-    start --> initialise["Record the start time<br/>Set heading north and reset route state"]
-    initialise --> firstTop["Approach the top rack via the traffic light<br/>Search the top rack for box 1"]
-    firstTop --> firstDelivery["Deliver box 1<br/>Continue to the lower rack beside that bay"]
-    firstDelivery --> firstLower["Search that lower rack for box 2<br/>Mark the rack as searched"]
-    firstLower --> alreadySearched{"Has the lower rack by box 2's<br/>delivery bay been searched?"}
-
-    alreadySearched -->|No| secondToRack["Deliver box 2<br/>Continue to the unsearched lower rack"]
-    secondToRack --> thirdLower["Search the other lower rack for box 3"]
-    thirdLower --> thirdLowerDelivery["Deliver box 3 and return to the starting box"]
-    thirdLowerDelivery --> fourthTop["Approach the top rack via the traffic light<br/>Search the opposite side in reverse for box 4"]
-    fourthTop --> fourthTopDelivery["Deliver box 4 and return to the starting box"]
-
-    alreadySearched -->|Yes| secondToStart["Deliver box 2 and return to the starting box"]
-    secondToStart --> thirdTopApproach["Approach the top rack via the traffic light"]
-    thirdTopApproach --> thirdTop["Search the opposite top side in reverse<br/>for box 3"]
-    thirdTop --> thirdPolarity{"Magnetic polarity detected?"}
-    thirdPolarity -->|No| retry["Turn right twice with<br/>junction clearing disabled"]
-    retry --> thirdTop
-    thirdPolarity -->|Yes| thirdTopDelivery["Deliver box 3<br/>Continue to the lower rack beside that bay"]
-    thirdTopDelivery --> fourthLower["Search that lower rack for box 4"]
-    fourthLower --> fourthLowerDelivery["Deliver box 4 and return to the starting box"]
-
-    fourthTopDelivery --> timeCheck{"Elapsed time under 230 s?"}
-    fourthLowerDelivery --> timeCheck
-    timeCheck -->|Yes| resetState["Reset heading and route state"]
-    resetState --> extraTop["Approach the top rack via the traffic light<br/>Search the top rack again"]
-    extraTop --> extraDelivery["Attempt one extra delivery<br/>Return to the starting box"]
-    extraDelivery --> stop["Set both drive motor outputs to zero"]
-    timeCheck -->|No| stop
-    stop --> finish(["Return to main()"])
-```
-
-- **Rack state.** `rackCleared` records which lower racks have been searched. `topClearedSide` records the side of the last upper-rack pickup. The opposite-side search uses `-topClearedSide` and works back from the far end.
-- **Delivery routing.** `+1` selects the north bays beside lower rack A, and `-1` selects the south bays beside lower rack B. `bayFull` tracks whether the first bay for each polarity has been used. `proceed=True` continues to the lower rack by the delivery bay. `proceed=False` returns to the starting box.
-- **Traffic light.** Each top-rack approach calls `IRSensor.wait_light()` before driving onto the upper route. The approach continues when the wait returns, including on timeout.
-- **Search results.** A search returns `0` if it finds no magnetic box. The chart shows the retry that `competition_2()` implements. The rack lookup after the second search requires a polarity of `+1` or `-1`.
+- **`bayFull`.** A dictionary keyed by polarity (`+1` for the north bays beside rack A, `-1` for the south bays beside rack B) that records whether the first bay for that polarity has been used. It is a dictionary so that the magnet polarity can be passed as an argument; the second bay is not tracked because only two boxes of each polarity are available.
+- **`rackCleared`.** A dictionary keyed by lower-rack side (`+1` for rack A, `-1` for rack B) that records whether each rack has been searched. 
+- **`topClearedSide`.** Stores the side of the last successful upper-rack pickup: `+1` for rack A (left), `-1` for rack B (right), or `0` before an upper-rack side is cleared. The opposite-side search uses `-topClearedSide` and works back from the far end.
 
 ## Hardware classes and methods
 
