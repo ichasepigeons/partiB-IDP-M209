@@ -4,7 +4,12 @@ The competition controller runs on a Raspberry Pi Pico under MicroPython. `main.
 
 ## Program entry point
 
-> `main.py` startup, button handling, and route selection.
+1. **Startup.** `main.py` starts toggling the yellow LED (GP26) every 100 ms, then creates `Robot(initial_heading=0)` with its heading set to north. The constructor initialises the hardware and calibrates the Hall sensor. Once it returns, the script stops the startup timer and turns the LED off.
+2. **Start button.** GP11 is held high (`1`) by its internal pull-up and goes low (`0`) when the button connects it to ground. With yellow on, `wait_for_press()` first calls `wait_for_release()` to wait out any held press. Both helpers poll every 10 ms while waiting and pause for 50 ms once they read the target level. After detecting a press, the script turns yellow off, waits for release again, and registers `reset_irq` on `Pin.IRQ_FALLING` before calling `main()`.
+3. **Competition run.** `main()` sets both drive motor PWM outputs to zero, starts yellow blinking with a 500 ms toggle interval, and calls `robot.competition_2()`, the top-rack-first route used in the final competition. When the routine returns, `main()` turns yellow off and sets both motor outputs to zero again. The program then waits for a reset.
+4. **Stop and reset.** Once the interrupt is armed, a later press takes GP11 from `1` to `0` and invokes `reset_irq()` during or after the run. The handler calls `robot.brake()` to zero both drive motor PWM outputs and `robot.idle()` to park the gripper and lift. After the servos settle, it waits two more seconds and calls `machine.reset()`. The Pico restarts and waits for a new start press.
+
+To use the alternate route, replace `robot.competition_2()` inside `main()` with `robot.competition_1()`, which starts at lower rack B. Another procedure can be called at the same point if it can begin from the competition starting position. [Procedure call](main.py#L56)
 
 ## Robot class
 
@@ -60,9 +65,50 @@ These are GPIO numbers, NOT the numbers shown on PicoBot; convert them appropria
 | `competition_2()` | Runs the final faster competition sequence: prioritises the top rack, uses detected polarity and rack-cleared state to choose later bottom/top searches, and performs a final top floor search if time permits. |
 | `read_distance(t_window)` | Returns the average of distance samples collected for at least `t_window` milliseconds. |
 
-### Full competition flowchart
+### Final competition flowchart
 
-> flow chart as required by the task pdf on moodle.
+In the final competition, we used the `competition_2()` procedure. Here a flowchart of the procedure is given. 
+`competition_2()` searches the top rack first and uses the polarity of each box to select its delivery bay. After the second pickup, the route depends on whether the lower rack beside that box's delivery bay has already been searched. [Route source](robot.py#L659)
+
+```mermaid
+flowchart TD
+    start(["Enter competition_2()"])
+    start --> initialise["Record the start time<br/>Set heading north and reset route state"]
+    initialise --> firstTop["Approach the top rack via the traffic light<br/>Search the top rack for box 1"]
+    firstTop --> firstDelivery["Deliver box 1<br/>Continue to the lower rack beside that bay"]
+    firstDelivery --> firstLower["Search that lower rack for box 2<br/>Mark the rack as searched"]
+    firstLower --> alreadySearched{"Has the lower rack by box 2's<br/>delivery bay been searched?"}
+
+    alreadySearched -->|No| secondToRack["Deliver box 2<br/>Continue to the unsearched lower rack"]
+    secondToRack --> thirdLower["Search the other lower rack for box 3"]
+    thirdLower --> thirdLowerDelivery["Deliver box 3 and return to the starting box"]
+    thirdLowerDelivery --> fourthTop["Approach the top rack via the traffic light<br/>Search the opposite side in reverse for box 4"]
+    fourthTop --> fourthTopDelivery["Deliver box 4 and return to the starting box"]
+
+    alreadySearched -->|Yes| secondToStart["Deliver box 2 and return to the starting box"]
+    secondToStart --> thirdTopApproach["Approach the top rack via the traffic light"]
+    thirdTopApproach --> thirdTop["Search the opposite top side in reverse<br/>for box 3"]
+    thirdTop --> thirdPolarity{"Magnetic polarity detected?"}
+    thirdPolarity -->|No| retry["Turn right twice with<br/>junction clearing disabled"]
+    retry --> thirdTop
+    thirdPolarity -->|Yes| thirdTopDelivery["Deliver box 3<br/>Continue to the lower rack beside that bay"]
+    thirdTopDelivery --> fourthLower["Search that lower rack for box 4"]
+    fourthLower --> fourthLowerDelivery["Deliver box 4 and return to the starting box"]
+
+    fourthTopDelivery --> timeCheck{"Elapsed time under 230 s?"}
+    fourthLowerDelivery --> timeCheck
+    timeCheck -->|Yes| resetState["Reset heading and route state"]
+    resetState --> extraTop["Approach the top rack via the traffic light<br/>Search the top rack again"]
+    extraTop --> extraDelivery["Attempt one extra delivery<br/>Return to the starting box"]
+    extraDelivery --> stop["Set both drive motor outputs to zero"]
+    timeCheck -->|No| stop
+    stop --> finish(["Return to main()"])
+```
+
+- **Rack state.** `rackCleared` records which lower racks have been searched. `topClearedSide` records the side of the last upper-rack pickup. The opposite-side search uses `-topClearedSide` and works back from the far end.
+- **Delivery routing.** `+1` selects the north bays beside lower rack A, and `-1` selects the south bays beside lower rack B. `bayFull` tracks whether the first bay for each polarity has been used. `proceed=True` continues to the lower rack by the delivery bay. `proceed=False` returns to the starting box.
+- **Traffic light.** Each top-rack approach calls `IRSensor.wait_light()` before driving onto the upper route. The approach continues when the wait returns, including on timeout.
+- **Search results.** A search returns `0` if it finds no magnetic box. The chart shows the retry that `competition_2()` implements. The rack lookup after the second search requires a polarity of `+1` or `-1`.
 
 ## Hardware classes and methods
 
