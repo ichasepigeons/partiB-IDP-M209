@@ -1,4 +1,3 @@
-from state import *
 from robot import Robot
 import time
 import machine

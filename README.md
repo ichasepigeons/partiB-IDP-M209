@@ -40,7 +40,7 @@ partib-idp-m209/
 
 ## Current software
 
-[Codes/main.py](Codes/main.py) starts `Robot.competition_2()` after the start button is pressed. This route checks the upper rack first. [Codes/robot.py](Codes/robot.py) contains the route, motion and hardware interfaces. See the [competition software guide](Codes/README.md) for the startup sequence, wiring and route diagram, or the [software handoff](docs/Codes.md) for dependencies and report files.
+[Codes/main.py](Codes/main.py) starts `Robot.competition_2()` after the start button is pressed. This route checks the upper rack first. [Codes/robot.py](Codes/robot.py) contains the route, motion and hardware interfaces. See the [competition software guide](Codes/README.md) for the startup sequence, wiring and route diagram.
 
 ## Documentations
 Recommended structure:
