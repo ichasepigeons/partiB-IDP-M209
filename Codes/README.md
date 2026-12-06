@@ -10,6 +10,24 @@ The competition controller runs on a Raspberry Pi Pico under MicroPython. `main.
 
 An instance of `Robot` wraps all internal states and logic for the physical robot. The class contains component motion functions (such as turns and grabs) and uses them to build up larger functions (such as search_rack) that are then sequentially executed during the competition. The instance of `Robot` also initializes the hardware classes using the correct pin numbers.
 
+### Pin numbers
+
+| Function | GPIO |
+| --- | --- |
+| Middle line trackers (left / right) | GP16 / GP19 |
+| Edge line trackers (left / right) | GP17 / GP20 |
+| Left motor direction / PWM | GP4 / GP5 |
+| Right motor direction / PWM | GP7 / GP6 |
+| Lift / gripper servo PWM (`SERVO1` / `SERVO2`) | GP15 / GP13 |
+| VL53L0X SDA / SCL (`I2C0`, 100 kHz) | GP8 / GP9 |
+| Red / yellow / green LEDs | GP22 / GP26 / GP27 |
+| Infrared receiver | GP14 |
+| Hall sensor analogue input | GP28 |
+
+These are GPIO numbers, NOT the numbers shown on PicoBot; convert them appropriately. Tracker inputs use pull-ups, and the Hall sensor uses a 3.3 V ADC reference.
+
+### Functions 
+
 | Interface | Behaviour |
 | --- | --- |
 | `Robot(initial_heading=EAST)` | Initialises hardware classes. Sets the heading and route-state dictionaries, then calibrates the Hall sensor; keep magnets away during startup calibration. |
