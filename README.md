@@ -40,7 +40,7 @@ partib-idp-m209/
 
 ## Current software
 
-[Codes/main.py](Codes/main.py) runs `state.grabTest()` using the line trackers, drive motors, grabber servos and VL53L0X range sensor. See the [Pico upload list and wiring](Codes/README.md) and [software modules and validation boundaries](docs/Codes.md). The former software CI workflow was removed on 12 November; source changes and desktop simulations do not establish Pico hardware acceptance.
+[Codes/main.py](Codes/main.py) starts `Robot.competition_2()` after the start button is pressed. This route checks the upper rack first. [Codes/robot.py](Codes/robot.py) contains the route, motion and hardware interfaces. See the [competition software guide](Codes/README.md) for the startup sequence, wiring and route diagram, or the [software handoff](docs/Codes.md) for dependencies and report files.
 
 ## Documentations
 Recommended structure:
