@@ -70,6 +70,8 @@ These are GPIO numbers, NOT the numbers shown on PicoBot; convert them appropria
 - **`bayFull`.** A dictionary keyed by polarity (`+1` for the north bays beside rack A, `-1` for the south bays beside rack B) that records whether the first bay for that polarity has been used. It is a dictionary so that the magnet polarity can be passed as an argument; the second bay is not tracked because only two boxes of each polarity are available.
 - **`rackCleared`.** A dictionary keyed by lower-rack side (`+1` for rack A, `-1` for rack B) that records whether each rack has been searched. 
 - **`topClearedSide`.** Stores the side of the last successful upper-rack pickup: `+1` for rack A (left), `-1` for rack B (right), or `0` before an upper-rack side is cleared. The opposite-side search uses `-topClearedSide` and works back from the far end.
+- **`heading`.** Stores the direction that the robot is currently facing. `0` corresponds to NORTH (forwards when viewing traffic light), `1` corresponds to EAST, etc. Currently unused in code but useful for debugging or future additions. 
+
 
 ## Hardware classes and methods
 
