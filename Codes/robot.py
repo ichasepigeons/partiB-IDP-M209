@@ -33,9 +33,9 @@ IR_PIN = 14
 
 HALL_PIN = 28
 
-VREF = 3.3
-THRESHOLD_ON = 0.08
-THRESHOLD_OFF = 0.08
+VREF = 3.3 
+THRESHOLD_ON = 0.08 
+THRESHOLD_OFF = 0.08 
 
 SAMPLES = 9
 SAMPLE_DELAY_MS = 3
@@ -58,6 +58,7 @@ def read_tracker(tracker):
     raw = tracker.value()
     return raw
 
+# Wraps all robot logic within a single class.
 class Robot:
     def __init__(self, initial_heading=EAST):
         self.motorL = Motor(dirPin=MOTOR3_DIR, PWMPin=MOTOR3_PWM)
@@ -72,7 +73,7 @@ class Robot:
         self.hallSensor = HallSensor()
         self.led = LEDController()
         self.irSensor = IRSensor(IR_PIN)
-        self.heading = initial_heading
+        self.heading = initial_heading # NORTH means forward when looking at traffic light
         self.rackCleared = {1: False, -1: False} # 1 = rack A, -1 = rack B, BOTTOM RACKS ONLY (for deposit -> search shortcut)
         self.bayFull = {1: False, -1: False} # Keeps track of whether the first bay is full or not. 
         # Bay 2 not tracked since there are 2 boxes of each polarity. 1 = north bay, -1 = south bay
@@ -122,12 +123,11 @@ class Robot:
 
         self.heading = (self.heading + 1) % 4 # three (west) loops back down to zero (north)
 
-    def turn_around_c(self):
+    def turn_around_c(self): #clockwise
         time_start = time.ticks_ms()
         while time.ticks_diff(time.ticks_ms(), time_start) < ROTATION_ANGULAR_OFFSET:
             self.motorL.Forward(ROTATION_SPEED)
             self.motorR.Reverse(ROTATION_SPEED)
-
 
         # Turn until at 90 degrees
         while self.edgeR.value() == 0:
@@ -151,12 +151,11 @@ class Robot:
 
         self.heading = (self.heading + 2) % 4
 
-    def turn_around_cc(self):
+    def turn_around_cc(self): #counterclockwise: sometimes needed to prevent collisions 
         time_start = time.ticks_ms()
         while time.ticks_diff(time.ticks_ms(), time_start) < ROTATION_ANGULAR_OFFSET:
             self.motorL.Reverse(ROTATION_SPEED)
             self.motorR.Forward(ROTATION_SPEED)
-
 
         # Turn until at 90 degrees
         while self.edgeL.value() == 0:
@@ -181,7 +180,7 @@ class Robot:
 
         self.heading = (self.heading + 2) % 4
 
-    def turn_around(self, direction = 1):
+    def turn_around(self, direction = 1): # 1 = clockwise, int argument useful for deriving turn direction from rack side
         if direction == 1:
             self.turn_around_c()
         elif direction == -1:
@@ -195,13 +194,13 @@ class Robot:
             self.turn_left()
 
         # Move forward from junction so that it isn't double-counted
-        if clear_junction:
+        if clear_junction: # Should only be false at the starting box 
             while self.edgeR.value() == 1 or self.edgeL.value() == 1:
                 self._follow_line_step(ROTATION_SPEED, 0.3 * ROTATION_SPEED)
 
         self.brake()
 
-    def follow_line_for(self, duration_ms, brake=False, speed=FORWARD_SPEED):
+    def follow_line_for(self, duration_ms, brake=False, speed=FORWARD_SPEED): # Ignores edge sensors, useful for clearing junctions
         time_start = time.ticks_ms()
         while time.ticks_diff(time.ticks_ms(), time_start) < duration_ms:
                 self._follow_line_step(speed, 0.3 * speed)
@@ -217,20 +216,16 @@ class Robot:
             while self.edgeR.value() == 0:
                 self._follow_line_step(FORWARD_SPEED, 0.3 * FORWARD_SPEED)
         elif side == 0:
-            while self.edgeL.value() == 0 and self.edgeR.value() == 0:
+            while self.edgeL.value() == 0 and self.edgeR.value() == 0: # When either sensor sees white, end function
                 self._follow_line_step(FORWARD_SPEED, 0.3 * FORWARD_SPEED)
         else:
             raise ValueError("-1 for left, 1 for right, 0 for either")
-
-    def follow_line_until_end(self):
-        while self.midL.value() == 1 or self.midR.value() == 1:
-            self._follow_line_step(FORWARD_SPEED, 0.3 * FORWARD_SPEED)
 
     def brake(self):
         self.motorL.off()
         self.motorR.off()
 
-    def reverse_for(self, duration_ms, brake=False):
+    def reverse_for(self, duration_ms, brake=False): # Useful for calibrating offsets during box dropoff etc. 
         time_start = time.ticks_ms()
         while time.ticks_diff(time.ticks_ms(), time_start) < duration_ms:
                 self.motorL.Reverse(REVERSE_SPEED)
@@ -247,9 +242,14 @@ class Robot:
             self.motorL.off()
             self.motorR.off()
 
-    ######### BE VERY CAREFUL: SERVO FUNCTIONS BELOW #########
-    def sniff(self, bottom_floor=True):
-        self.brake()
+    # The only functions in Robot with access to Servo.set_angle() are the functions below.
+    # Edit these with caution so that our robot doesn't snap in half again.
+    # Lifter safe range: 0 - 80 deg, Pincher safe range: 0 - 40 deg (could change if gears are remounted)
+
+    ######### BE VERY CAREFUL: SERVO FUNCTIONS BELOW ######### 
+
+    def sniff(self, bottom_floor=True): # Lower grabber to box height and pinch to align hall sensor on tip of grabber
+        self.brake() # Should always be still when sniffing
         self.pincher.set_angle(6)
 
         if bottom_floor: # Height of sensor must change to match height of box
@@ -267,12 +267,13 @@ class Robot:
         print(result)
         self.brake()
         self.lifter.set_angle(10 + 30*bottom_floor) # 40 if bottom floor, 10 if top floor 
-        return result
+        return result # +1 for north pole, -1 for south pole, 0 if no box is found
 
-    def pickup(self, bottom_floor=True):
+
+    def pickup(self, bottom_floor=True): # Grabber must be in position set by idle() before this is called
         print("Picking up box")
         self.brake()
-        if bottom_floor:
+        if bottom_floor: # Compensate for height of rack
             self.lifter.set_angle(40)
         else:
             self.lifter.set_angle(25)
@@ -285,7 +286,7 @@ class Robot:
             self.lifter.set_angle(45)
             time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
-        if bottom_floor==False:
+        if bottom_floor==False: # Lifting too fast sometimes caused box to fall, so it is done incrementally
             self.lifter.set_angle(30)
             time.sleep(SERVO_SETTLE_OFFSET / 1000)
             self.lifter.set_angle(40)
@@ -304,14 +305,14 @@ class Robot:
         print("Finished picking up box")
 
 
-    def putdown(self):
+    def putdown(self): # Called at dropoff bay. 
         print("Putting down box")
         self.brake()
 
         self.lifter.set_angle(0)
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
-        self.pincher.set_angle(32)
+        self.pincher.set_angle(32) # Release box
         time.sleep(SERVO_SETTLE_OFFSET / 1000)
 
         self.lifter.set_angle(50)
@@ -319,7 +320,7 @@ class Robot:
         print("Finished putting down box")
 
 
-    def idle(self):
+    def idle(self): # idle() should never be called in between pickup() and putdown() as this will drop the box
         print("Moving servos to idle position")
         self.pincher.set_angle(32)
         self.lifter.set_angle(50)
@@ -327,18 +328,16 @@ class Robot:
 
     ######### BE VERY CAREFUL: SERVO FUNCTIONS ABOVE #########
 
-
-
-    def slow_approach(self, target_dist=100, speed = 40, timeout = 1000):
+    def slow_approach(self, target_dist=100, speed = 40, timeout = 1000): # Move forward at speed until target_dist is reached
         distance = self.read_distance(20) 
-        time_start = time.ticks_ms()
+        time_start = time.ticks_ms() # 1 sec timeout prevents robot from going forward until collision on empty top racks
         while distance > target_dist and time.ticks_diff(time.ticks_ms(), time_start) < timeout: # type: ignore
-                self._follow_line_step(speed, 0.3 * speed)
-                distance = self.read_distance(20) 
+                self._follow_line_step(speed, 0.3 * speed) 
+                distance = self.read_distance(20) # Updated in 20 ms intervals
                 print(distance)
         self.brake()
 
-    def handle_leds(self, polarity):
+    def handle_leds(self, polarity): # Called during pickups and dropoffs. Useful when polarity is a variable
         if polarity == 1: # North pole
             self.led.red_on()
         elif polarity == -1: # South pole
@@ -347,50 +346,49 @@ class Robot:
             self.led.red_off()
             self.led.green_off()
 
-    def search_bottom_rack(self, side: int):
+    def search_bottom_rack(self, side: int): # Start ON junction 1, end slightly after junction 1 with a box (hopefully)
         # assuming before first junction of rack area
         polarity = 0 
-        rack = 0
-        while rack < 6 and polarity == 0:
+        rack = 0 # Rack counter increments and decrements as appropriate to track position
+        while rack < 6 and polarity == 0: # Until box is found, or all racks exhausted 
             self.brake()
             self.idle()
             self.turn(side)
             print(f"Turning in to rack {rack}")
             self.follow_line_for(1000) # CALIBRATE THIS
-            self.slow_approach(target_dist=103)
+            self.slow_approach(target_dist=103) # CALIBRATE THIS (should be close enough to sniff)
                     
             polarity = self.sniff()
             print(polarity)
             self.handle_leds(polarity)
 
-            if polarity == 1 or polarity == -1:
+            if polarity == 1 or polarity == -1: # If box found
                 self.idle()
-                self.slow_approach(target_dist=48)
+                self.slow_approach(target_dist=48) # CALIBRATE THIS (should be ideal distance for pickup)
                 self.pickup()
 
-            self.reverse_for(350)
+            self.reverse_for(350) # CALIBRATE THIS
             self.brake()
-            self.turn_around()
+            self.turn_around() # clockwise by default but it doesn't matter here
             self.follow_line_until_edge(-side)
             self.brake()
 
             if polarity != 0 or rack == 5:
-                self.turn(-side)
+                self.turn(-side) # Turn to SOUTH if search is over
                 break
             else:
-                self.turn(side)
-                #self.follow_line_for(100)
+                self.turn(side) # Turn to NORTH if search continues
                 self.follow_line_until_edge(side)
                 rack += 1
 
         self.follow_line_for(300)
-        while rack > 0:
+        while rack > 0: # Sequence to leave rack area while counting downwards
             self.follow_line_until_edge(-side)
             self.follow_line_for(300)
             rack -= 1
             print(f"Currently at rack {rack}")
 
-        self.rackCleared[side] = True
+        self.rackCleared[side] = True # Update internal state for future decision-making
         return polarity
 
     def top_shelf_sequence(self, side): # Sequence for approaching, detecting, & picking up box. +1 for Rack A, -1 for rack B
@@ -401,21 +399,21 @@ class Robot:
         time.sleep(0.3)
         print(f"DONE MOVING, Distance = {self.read_distance(20)}")
         if self.read_distance(20) < 215: #type: ignore CALIBRATE THIS
-            self.slow_approach(target_dist=112, timeout=750)
+            self.slow_approach(target_dist=112, timeout=750) # CALIBRATE THIS 
             polarity = self.sniff(False)
             print(polarity)
             self.handle_leds(polarity)
 
             if polarity == 1 or polarity == -1:
                 self.idle()
-                self.slow_approach(target_dist=48)
+                self.slow_approach(target_dist=48) # CALIBRATE THIS
                 self.pickup(False)
-                self.topClearedSide = side
+                self.topClearedSide = side # Useful for second search through top floor
         if polarity != 0:
-            self.reverse_for(450)
+            self.reverse_for(450) # Make sure box doesn't hit anything
         self.reverse_for(350) # Reverse sequence should be performed whether box is picked up or not
         self.brake()
-        self.turn_around(side)
+        self.turn_around(side) # To prevent hitting the rails on SOUTH side of top floor
         self.follow_line_until_edge(side)
         self.brake()
 
@@ -425,9 +423,9 @@ class Robot:
     def search_top_rack(self): 
         polarity = 0 
         rack = 0
-        while rack < 6 and polarity == 0:
+        while rack < 6 and polarity == 0: # While search needs to continue
             self.idle()
-            self.turn(1)
+            self.turn(1) # Search order is always right-left on the top floor, since it should never matter.
 
             polarity = self.top_shelf_sequence(-1)
 
@@ -435,7 +433,7 @@ class Robot:
                 self.turn(-1)
                 break
 
-            self.idle()
+            self.idle() # Idle position stops distance sensor from seeing grabber mechanism
             self.brake()
 
             polarity = self.top_shelf_sequence(1)
@@ -450,10 +448,10 @@ class Robot:
                 #self.follow_line_for(100)
                 self.follow_line_until_edge(1)
                 self.brake()
-                rack += 1
+                rack += 1 # Searches both sides of each rack number before proceeding to the next rack
 
         self.follow_line_for(300)
-        while rack > 0:
+        while rack > 0: # Exit sequence
             self.follow_line_until_edge(-1)
             self.follow_line_for(300)
             rack -= 1
@@ -497,7 +495,7 @@ class Robot:
         self.brake()
         return polarity 
     
-    def deposit_sequence(self):
+    def deposit_sequence(self): # This can be called independently of which of the 4 bays we are at 
         self.follow_line_for(300)
         self.follow_line_until_edge(0)
         self.reverse_for(1265) # CALIBRATE THIS
@@ -528,7 +526,7 @@ class Robot:
                 self.follow_line_for(250)
                 self.follow_line_until_edge(0)
                 self.turn(-polarity, clear_junction=False)
-            return 0
+            return 0 # Terminates box delivery function to prevent further errors
 
         if start_pos == polarity:
             self.follow_line_until_edge(-polarity) # ie Left if North, Right if South
@@ -625,7 +623,7 @@ class Robot:
             self.follow_line_until_edge(0)
             self.brake()
 
-    def competition_1(self): # B bottom -> A bottom -> Top -> Top
+    def competition_1(self): # B bottom -> A bottom -> Top -> Top # UNUSED IN FINAL COMPETITION, useful if top floor inconsistent
         time_start = time.ticks_ms()
         # Reset state
         self.heading = NORTH
@@ -658,7 +656,8 @@ class Robot:
         if time.ticks_diff(time.ticks_ms(), time_start) < 4 * 60 * 1000: # if less than 4 minutes were spent
             self.competition_1() # Recursively call competition_1 if there's time left 
 
-    def competition_2(self): # Top -> wherever it deposits -> other bottom (if on the way) OR top again -> top again OR other bottom
+    def competition_2(self): # USED IN FINAL COMPETITION, much faster than comp1 since top floor is consistent
+        # Top -> wherever it deposits -> other bottom (if on the way) OR top again -> top again OR other bottom
         # Best case: Top north -> bottom A north -> starting box -> top south -> bottom B south -> end
         # Worst case: Top north -> bottom A south -> bottom B north -> deliver to north -> starting box -> top south -> deliver to south -> end
         # Reset state

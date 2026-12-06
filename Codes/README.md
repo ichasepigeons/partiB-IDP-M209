@@ -8,11 +8,39 @@ The competition controller runs on a Raspberry Pi Pico under MicroPython. `main.
 
 ## Robot class
 
-> document the robot class.
+An instance of `Robot` wraps all internal states and logic for the physical robot. The class contains component motion functions (such as turns and grabs) and uses them to build up larger functions (such as search_rack) that are then sequentially executed during the competition. The instance of `Robot` also initializes the hardware classes using the correct pin numbers.
 
-## Task procedures
-
-> document the competition_1 and competition_2 procedures.
+| Interface | Behaviour |
+| --- | --- |
+| `Robot(initial_heading=EAST)` | Initialises hardware classes. Sets the heading and route-state dictionaries, then calibrates the Hall sensor; keep magnets away during startup calibration. |
+| `_follow_line_step(speed, k_p)` | Applies proportional steering: the difference between the middle-left and middle-right tracker readings adjusts the left and right motor speeds. |
+| `turn_left()` | Rotates the robot counterclockwise until the middle-right sensor re-finds the line. |
+| `turn_right()` | Rotates the robot clockwise until the middle-left sensor re-finds the line. |
+| `turn_around_c()` | Performs a clockwise 180° turn using the edge and middle sensors, then brakes. |
+| `turn_around_cc()` | Performs a counterclockwise 180° turn using the opposite-side sensors, then brakes. |
+| `turn_around(direction=1)` | Uses `turn_around_c()` for `direction=1` or `turn_around_cc()` for `direction=-1`. |
+| `turn(side, clear_junction=True)` | Calls `turn_right()` for side `1` or `turn_left()` for side `-1`, then optionally moves forward until the edge sensors clear the junction. |
+| `follow_line_for(duration_ms, brake=False, speed=FORWARD_SPEED)` | Uses proportional line following for the requested duration. |
+| `follow_line_until_edge(side)` | Follows the line until the left edge sensor (`-1`), right edge sensor (`1`), or either edge sensor (`0`) is on white. |
+| `brake()` | Sets both drive motor duties to zero. |
+| `reverse_for(duration_ms, brake=False)` | Drives both motors in reverse at `REVERSE_SPEED` for the requested duration. |
+| `reverse_until_junction(brake=False)` | Reverses until either edge sensor sees the junction. |
+| `sniff(bottom_floor=True)` | Brakes, lowers and closes the grabber to detect a box, reads the Hall sensor, raises the grabber to a waiting height and returns polarity `+1`, `-1`, or `0`. |
+| `pickup(bottom_floor=True)` | Moves the servos through the lower or upper rack pickup sequence and reverses briefly for bottom-rack clearance. |
+| `putdown()` | Lowers the lifter, opens the pincher to release the box and restores the lifter to a raised position. |
+| `idle()` | Moves the pincher open and the lifter to the idle height. |
+| `slow_approach(target_dist=100, speed=40, timeout=1000)` | Follows line until close enough or the timeout expires. |
+| `handle_leds(polarity)` | Lights red for north polarity (`+1`), green for south polarity (`-1`) and clears red and green for zero polarity (`0`) after dropoff. |
+| `search_bottom_rack(side)` | Searches the six bottom-rack positions for the requested side (`+1` for rack A, `-1` for rack B), sniffs and picks up a detected box, then returns the detected polarity. |
+| `top_shelf_sequence(side)` | Approaches a top-rack position, checks for a box, and sniffs and picks up the box if present. |
+| `search_top_rack()` | Searches the top rack in the standard right-then-left order and returns the detected box polarity. |
+| `search_top_rack_side(side)` | Searches the top rack in reverse, focusing on the side not cleared by previous top search. |
+| `deposit_sequence()` | Aligns with delivery bay and puts box down, then reverses until junction ready to turn. |
+| `deliver_box(start_pos, polarity, proceed=False)` | Routes from the start position, bottom rack or top floor to the delivery bay for the detected polarity. `proceed=True` continues towards a rack instead of returning to the starting box. |
+| `go_to_rack(end_pos)` | Drives to rack A (`+1`), rack B (`-1`) or the top rack (`0`) from the starting route position. The top route waits for the traffic light through `IRSensor`. |
+| `competition_1()` | Runs the alternate bottom-rack-then-top-rack competition sequence; resets route state, searches both bottom racks, then searches both top-rack sides while time remains. |
+| `competition_2()` | Runs the final faster competition sequence: prioritises the top rack, uses detected polarity and rack-cleared state to choose later bottom/top searches, and performs a final top floor search if time permits. |
+| `read_distance(t_window)` | Returns the average of distance samples collected for at least `t_window` milliseconds. |
 
 ### Full competition flowchart
 
